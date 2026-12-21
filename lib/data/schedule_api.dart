@@ -75,14 +75,20 @@ class ScheduleApi {
   final CookieSession session;
   ScheduleData? previous;
   bool forceFull = false;
+  bool _restored = false;
   String _token = '';
   bool get hasCookies => _token.isNotEmpty;
   void close() => session.close();
-  String exportCookiesJson() => jsonEncode({'whvc': _token});
+  String exportCookiesJson() =>
+      jsonEncode({'whvc': _token, 'cookies': session.exportCookies()});
   void importCookiesJson(String raw) {
     _token = '';
     try {
-      final value = jsonDecode(raw)['whvc'];
+      final saved = jsonDecode(raw);
+      final value = saved['whvc'];
+      _restored = true;
+      if (saved['cookies'] is Map<String, dynamic>)
+        session.importCookies(saved['cookies'] as Map<String, dynamic>);
       if (value is String) _token = value;
     } catch (_) {}
   }
@@ -118,6 +124,13 @@ class ScheduleApi {
         },
       );
       if ([401, 403].contains(response.statusCode)) {
+        throw const ScheduleSessionExpiredException();
+      }
+      if (response.statusCode == 500 &&
+          _restored &&
+          path == 'student/curriculum' &&
+          params?['week'] == '') {
+        // The saved server session may have expired. Renew only once.
         throw const ScheduleSessionExpiredException();
       }
       if (response.statusCode != 200) {
@@ -162,6 +175,8 @@ class ScheduleApi {
     required String answer,
   }) async {
     _token = '';
+    session.clearCookies();
+    _restored = false;
     final obj = await _post('login', {
       'userNo': username.trim(),
       'pwd': encodePassword(password),
@@ -189,7 +204,17 @@ class ScheduleApi {
         return match == null ? null : int.tryParse(match[1]!);
       }
 
-      final rawWeeks = (await _post('teachingWeek'))['data'];
+      Future<dynamic> optionalData(String path) async {
+        try {
+          return (await _post(path))['data'];
+        } on ScheduleSessionExpiredException {
+          rethrow;
+        } on ScheduleException {
+          return null;
+        }
+      }
+
+      final rawWeeks = await optionalData('teachingWeek');
       final weeks = <int>{};
       if (rawWeeks is List) {
         for (final row in rawWeeks) {
@@ -198,7 +223,7 @@ class ScheduleApi {
         }
       }
       stage = '节次模式';
-      final modes = (await _post('Get_sjkbms'))['data'];
+      final modes = await optionalData('Get_sjkbms');
       String id = '';
       if (modes is List) {
         for (final mode in modes.whereType<Map>()) {

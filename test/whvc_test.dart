@@ -7,11 +7,17 @@ import 'package:newclass/data/cookie_session.dart';
 import 'package:newclass/data/schedule_api.dart';
 
 void main() {
-  test('WHVC 17th week, dates override current week number', () async {
+  test('WHVC HTTP 500 on both metadata calls, 17th week, dates override current week number', () async {
     final api = ScheduleApi(
       session: CookieSession(
         client: MockClient((req) async {
           final w = int.tryParse(req.url.queryParameters['week'] ?? '') ?? 17;
+          if ([
+            'teachingWeek',
+            'Get_sjkbms',
+          ].contains(req.url.pathSegments.last)) {
+            return http.Response('Server error', 500);
+          }
           final date = DateTime(2026, 12, 21).add(Duration(days: (w - 17) * 7));
           final data = switch (req.url.pathSegments.last) {
             'teachingWeek' => [
