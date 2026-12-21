@@ -2,13 +2,21 @@
 
 # WeiClass
 
-威海职业学院学生使用的非官方 Android 课表应用。通过学校移动教务账号读取个人课程，提供周课表、今日日程和桌面小组件。
+威海职业学院学生使用的非官方课表应用。通过学校移动教务账号读取个人课程，提供周课表、今日日程和桌面小组件。
 
 **项目来源**　基于 [adnogpu/newclass](https://github.com/adnogpu/newclass) 的 [cba04e8](https://github.com/adnogpu/newclass/tree/cba04e81e439d00d5c24e6d882e4947b6c14ea2e) 修改。原作者 adnogpu，保留原项目的 [MIT 许可证](LICENSE) 和版权声明。感谢原作者提供界面、课表管理和小组件等功能。本项目独立维护，与学校及上游作者无官方隶属关系。
 
 [下载最新 APK](https://github.com/AR-HX/WeiClass/releases/latest) · [全部版本](https://github.com/AR-HX/WeiClass/releases) · [更新记录](CHANGELOG.md)
 
-## 使用
+## iPhone 测试版
+
+测试分支为 `ios-beta`，包名为 `com.arhx.weiclass`。下载 [预发布版本](https://github.com/AR-HX/WeiClass/releases/tag/ios-v1.8.7-beta.1) 中的未签名 IPA，使用自己的开发签名和匹配的描述文件安装。请勿在仓库、聊天或 Issues 中提供密码或证书。此版未包含 WidgetKit 和分享扩展。
+
+首次启动可以跳过登录。测试时请先检查跳过后能否通过设置重新登录，再用本人账号核对本周、其他周次及重启后的缓存。自动刷新受 iOS 系统调度影响。若会话过期，请手动同步。
+
+在 macOS 上使用 Flutter 3.50.1 和 Xcode 26，执行 `flutter pub get` 和 `flutter build ios --release --no-codesign`。打包步骤见 [iOS 工作流](.github/workflows/ios.yml)。
+
+## Android 使用
 
 1. 在 Android 8.0 及以上的 ARM64 手机上下载安装 APK。
 2. 在自己的设备上填写威海职业学院移动教务账号及密码。请勿在 Issues 中提交账号、密码、登录凭据或未打码的截图。
