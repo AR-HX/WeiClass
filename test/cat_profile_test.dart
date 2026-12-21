@@ -147,7 +147,7 @@ void main() {
           'enabled': true,
           'nickname': '小猫',
           'role': 'silver',
-          'rewarded': [],
+          'rewarded': ['invalid'],
         }),
         throwsFormatException,
       );
@@ -266,38 +266,56 @@ void main() {
     expect(read().fish, 1);
   });
 
-  testWidgets(
-    'growth unlocks temporary actions without spending or granting fish',
-    (tester) async {
-      final now = DateTime(2026, 12, 16, 16);
-      await tester.pumpWidget(app(CatProfilePage(now: now)));
-      await tester.pumpAndSettle();
-      CampusCat cat() => tester.widget<CampusCat>(find.byType(CampusCat).first);
-      expect(cat().scene, CatScene.study);
+  testWidgets('all actions and roles work with zero fish', (tester) async {
+    final now = DateTime(2026, 12, 16, 16);
+    await tester.pumpWidget(app(CatProfilePage(now: now)));
+    await tester.pumpAndSettle();
+    CampusCat cat() => tester.widget<CampusCat>(find.byType(CampusCat).first);
+    expect(cat().scene, CatScene.study);
+    for (final role in CatRole.values) {
+      expect(
+        CatProfile.fromJson({
+          'enabled': true,
+          'nickname': '小猫',
+          'role': role.name,
+          'rewarded': <String>[],
+        }).role,
+        role,
+      );
+    }
+    for (final title in ['伸懒腰', '招招手', '玩毛线']) {
       expect(
         tester
-            .widget<ActionChip>(find.widgetWithText(ActionChip, '招招手 · 3 条'))
+            .widget<ActionChip>(find.widgetWithText(ActionChip, title))
             .onPressed,
-        isNull,
+        isNotNull,
       );
-      for (var i = 0; i < 7; i++) {
-        await rewardTask(settings, TaskItem(title: '任务$i', due: due));
-      }
-      await tester.pumpAndSettle();
-      expect(read().level, 3);
-      expect(read().nextRole, CatRole.cocoa);
-      await tester.tap(find.text('招招手'));
-      await tester.pumpAndSettle();
-      expect(cat().scene, CatScene.wave);
-      await tester.tap(find.text('玩毛线'));
-      await tester.pumpAndSettle();
-      expect(cat().scene, CatScene.play);
-      await tester.pump(const Duration(seconds: 3));
-      await tester.pumpAndSettle();
-      expect(cat().scene, CatScene.study);
-      expect(read().fish, 7);
-    },
-  );
+    }
+    await tester.scrollUntilVisible(find.text('银渐层'), 120);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('银渐层'));
+    await tester.pumpAndSettle();
+    expect(read().role, CatRole.silver);
+    expect(read().fish, 0);
+    await tester.scrollUntilVisible(find.text('招招手'), -120);
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 7; i++) {
+      await rewardTask(settings, TaskItem(title: '任务$i', due: due));
+    }
+    await tester.pumpAndSettle();
+    expect(read().level, 3);
+    expect(read().nextRole, CatRole.cocoa);
+    await tester.tap(find.text('招招手'));
+    await tester.pumpAndSettle();
+    expect(cat().scene, CatScene.wave);
+    await tester.tap(find.text('玩毛线'));
+    await tester.pumpAndSettle();
+    expect(cat().scene, CatScene.play);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(cat().scene, CatScene.study);
+    expect(read().fish, 7);
+  });
 
   testWidgets('switching accounts discards the old nickname editor', (
     tester,

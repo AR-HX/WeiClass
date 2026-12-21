@@ -110,6 +110,9 @@ void main() {
     await t.pumpAndSettle();
     await open('关于 WeiClass');
     expect(find.text('ARHX'), findsOneWidget);
+    final nature = t.widget<Text>(find.text('学生独立开发 · 第三方应用'));
+    expect(nature.maxLines, 1);
+    expect(nature.softWrap, false);
     expect(find.text('adnogpu'), findsOneWidget);
     expect(find.text('https://newclass.afsmc.cn/'), findsOneWidget);
     await t.pumpWidget(const SizedBox.shrink());

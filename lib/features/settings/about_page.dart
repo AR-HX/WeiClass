@@ -197,14 +197,20 @@ class _AboutRow extends StatelessWidget {
             background: scheme.primary.withValues(alpha: 0.1),
           ),
           const SizedBox(width: 12),
-          Expanded(child: Text(label, style: theme.textTheme.titleMedium)),
+          Text(label, style: theme.textTheme.titleMedium),
           const SizedBox(width: 12),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                value,
+                maxLines: 1,
+                softWrap: false,
+                textAlign: TextAlign.end,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ),
           ),
