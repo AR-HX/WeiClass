@@ -145,6 +145,14 @@ class SettingsStore extends ChangeNotifier {
   ScheduleData? schedule;
   DateTime? semesterStart;
 
+  bool _guest = false;
+  bool get showHome => isConfigured || _guest;
+  void setGuest(bool value) {
+    if (isConfigured) return;
+    _guest = value;
+    notifyListeners();
+  }
+
   bool get isConfigured => account.trim().isNotEmpty && password.isNotEmpty;
 
   bool get hasValidRoom => isValidRoomNo(roomNo);
@@ -782,6 +790,7 @@ class SettingsStore extends ChangeNotifier {
     } else {
       await _credentials.savePassword(password);
     }
+    _guest = false;
     this.account = trimmedAccount;
     if (switched) {
       _loadPreferences();

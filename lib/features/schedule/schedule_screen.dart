@@ -174,6 +174,10 @@ class _ScheduleScreenState extends State<ScheduleScreen>
   }
 
   Future<void> _sync() async {
+    if (!_store.isConfigured) {
+      _store.setGuest(false);
+      return;
+    }
     if (_syncing) return;
     setState(() => _syncing = true);
     var begun = false;
@@ -185,8 +189,9 @@ class _ScheduleScreenState extends State<ScheduleScreen>
         if (!mounted || revision != _store.revision) return false;
         return await reviewSchedule(context, review) && mounted;
       })) {
-        if (_store.revision == revision)
+        if (_store.revision == revision) {
           _snack(_store.schedule?.notes.firstOrNull ?? '课表已同步');
+        }
         return;
       }
       if (!mounted || _store.revision != revision) return;

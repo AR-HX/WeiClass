@@ -24,8 +24,7 @@ void main() {
         FakeCredentialStore(),
       );
       await store.load();
-      await store.saveSetup(account: 'demo', password: 'sample', roomNo: '');
-      expect(store.isConfigured, isTrue);
+      expect(store.isConfigured, isFalse);
       int logins = 0;
       bool down = false;
       ScheduleApi create() => ScheduleApi(
@@ -76,7 +75,9 @@ void main() {
         widgets: WidgetPublisher(enabled: false),
         apiFactory: create,
       );
-      expect(await service.maybeDailySilentSync(), true);
+      expect(await service.signIn('demo', 'sample'), true);
+      expect(store.isConfigured, isTrue);
+      expect(logins, 1);
       expect(store.schedule!.courses.single.room, 'A');
       expect(await service.maybeDailySilentSync(), false);
       await runBackgroundRefresh(
@@ -87,6 +88,12 @@ void main() {
       expect(logins, 2);
       expect(store.schedule!.courses.single.room, 'B');
       down = true;
+      await expectLater(
+        service.signIn('other', 'wrong'),
+        throwsA(isA<ScheduleException>()),
+      );
+      expect(store.account, 'demo');
+      expect(store.password, 'sample');
       expect(
         await service.maybeDailySilentSync(
           now: DateTime.now().add(const Duration(hours: 1)),

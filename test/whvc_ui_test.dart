@@ -1,3 +1,6 @@
+import 'package:newclass/data/schedule_api.dart';
+import 'package:newclass/data/cookie_session.dart';
+
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -59,6 +62,53 @@ Future<SettingsStore> _pumpApp(
 }
 
 void main() {
+  testWidgets(
+    'rejected credentials remain unsaved, guest can return to login',
+    (t) async {
+      t.view.physicalSize = const Size(360, 800);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      var requests = 0;
+      final store = await _pumpApp(
+        t,
+        createScheduleService: (store, widgets) => ScheduleService(
+          store: store,
+          widgets: widgets,
+          apiFactory: () => ScheduleApi(
+            session: CookieSession(
+              client: MockClient((request) async {
+                requests++;
+                return http.Response('{"code":0}', 200);
+              }),
+            ),
+          ),
+        ),
+      );
+      await t.enterText(find.byType(TextField).first, 'demo');
+      await t.enterText(find.byType(TextField).last, 'bad');
+      await t.pumpAndSettle();
+      Future<void> tap(String label) async {
+        final target = find.text(label).last;
+        await t.ensureVisible(target);
+        await t.pumpAndSettle();
+        await t.tap(target);
+        await t.pumpAndSettle();
+      }
+
+      await tap('登录并同步课表');
+      expect(requests, 1);
+      expect(store.showHome, isFalse);
+      await tap('跳过，暂不登录');
+      expect(store.showHome, isTrue);
+      expect(store.account, isEmpty);
+      expect(store.password, isEmpty);
+      await tap('设置');
+      await tap('教务账号');
+      expect(find.text('登录并同步课表'), findsOneWidget);
+      expect(requests, 1);
+    },
+  );
   test('short room codes keep the unmodified stored value', () {
     const c = Course(
       name: 'MCU',

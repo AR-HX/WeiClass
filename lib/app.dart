@@ -263,7 +263,7 @@ class _RootGate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Selector<SettingsStore, bool>(
-      selector: (_, store) => store.isConfigured,
+      selector: (_, store) => store.showHome,
       builder: (context, configured, _) {
         return AnimatedSwitcher(
           duration: MediaQuery.disableAnimationsOf(context)

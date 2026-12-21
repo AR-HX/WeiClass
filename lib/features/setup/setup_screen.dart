@@ -6,7 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/storage/settings_store.dart';
 import '../../core/ui/app_ui.dart';
 import '../../core/ui/campus_drawing.dart';
-import '../../core/widgets/widget_data.dart';
+import '../../data/schedule_api.dart';
 
 class SetupScreen extends StatefulWidget {
   const SetupScreen({super.key});
@@ -38,32 +38,29 @@ class _SetupScreenState extends State<SetupScreen> {
   Future<void> _submit() async {
     if (!_valid || _saving) return;
     setState(() => _saving = true);
-    final store = context.read<SettingsStore>();
-    final widgets = context.read<WidgetPublisher>();
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final sync = context.read<ScheduleService>();
-      await store.saveSetup(
-        account: _accountController.text,
-        password: _passwordController.text,
-        roomNo: '',
+      final synced = await context.read<ScheduleService>().signIn(
+        _accountController.text,
+        _passwordController.text,
       );
-      await widgets.publishSchedule(
-        schedule: store.schedule,
-        semesterStart: store.semesterStart,
-      );
-      await widgets.publishElectricity(store.balance);
-      if (!await sync.maybeDailySilentSync() &&
-          !store.hasSchedule &&
-          messenger.mounted) {
+      if (!synced && messenger.mounted) {
         messenger.showSnackBar(
-          const SnackBar(content: Text('尚未取得课表，请在课表页手动同步查看详情')),
+          const SnackBar(content: Text('登录成功，课表未同步完成，请在课表页重试')),
         );
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('保存失败，请重试')));
+        final message =
+            error is PasswordRejectedException ||
+                error is ScheduleSessionExpiredException
+            ? '登录未通过，请核对教务账号和密码'
+            : error is ScheduleException
+            ? error.message
+            : '登录失败，请稍后重试';
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(message)));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -144,6 +141,7 @@ class _SetupScreenState extends State<SetupScreen> {
                               const SectionLabel(text: '教务登录'),
                               const SizedBox(height: 14),
                               TextField(
+                                enabled: !_saving,
                                 controller: _accountController,
                                 textInputAction: TextInputAction.next,
                                 autofillHints: const [AutofillHints.username],
@@ -156,6 +154,7 @@ class _SetupScreenState extends State<SetupScreen> {
                               ),
                               const SizedBox(height: 12),
                               TextField(
+                                enabled: !_saving,
                                 controller: _passwordController,
                                 onSubmitted: (_) => _submit(),
                                 obscureText: _obscurePassword,
@@ -187,10 +186,19 @@ class _SetupScreenState extends State<SetupScreen> {
                       ),
                       const SizedBox(height: 18),
                       PrimaryButton(
-                        label: '开始使用',
+                        label: '登录并同步课表',
                         icon: Icons.arrow_forward_rounded,
                         loading: _saving,
-                        onPressed: _valid ? _submit : null,
+                        onPressed: _valid && !_saving ? _submit : null,
+                      ),
+                      TextButton(
+                        onPressed: _saving
+                            ? null
+                            : () {
+                                FocusScope.of(context).unfocus();
+                                context.read<SettingsStore>().setGuest(true);
+                              },
+                        child: const Text('跳过，暂不登录'),
                       ),
                     ],
                   ),

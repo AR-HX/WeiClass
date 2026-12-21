@@ -1,3 +1,5 @@
+import '../../data/schedule_service.dart';
+
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/services.dart';
@@ -54,15 +56,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _SettingsRow(
                 icon: Icons.badge_outlined,
                 label: '教务账号',
-                value: store.account,
-                onTap: () => _editAccount(context, store),
+                value: store.isConfigured ? store.account : "点击登录",
+                onTap: () => store.isConfigured
+                    ? _editAccount(context, store)
+                    : store.setGuest(false),
               ),
               separator,
               _SettingsRow(
                 icon: Icons.lock_outline_rounded,
                 label: '密码',
                 value: store.password.isEmpty ? '' : '••••••••',
-                onTap: () => _editPassword(context, store),
+                onTap: () => store.isConfigured
+                    ? _editPassword(context, store)
+                    : store.setGuest(false),
               ),
             ],
           ),
@@ -277,7 +283,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (confirmed != true || !context.mounted) return;
     try {
       if (store.revision != revision) throw StateError('教务账号已更改');
-      await store.updateAccount(account, password: password);
+      await _verify(context, account, password);
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
@@ -296,7 +302,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
       validator: (value) => value.isEmpty ? '请输入密码' : null,
     );
     if (value == null || !context.mounted) return;
-    await store.updatePassword(value);
+    await _verify(context, store.account, value);
+  }
+
+  Future<void> _verify(
+    BuildContext context,
+    String account,
+    String password,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final ok = await context.read<ScheduleService>().signIn(
+        account,
+        password,
+      );
+      if (messenger.mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(ok ? '登录成功，课表已同步' : '登录成功，请在课表页重试同步')),
+        );
+      }
+    } catch (_) {
+      if (messenger.mounted) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('验证失败，请检查教务账号、密码和网络')),
+        );
+      }
+    }
   }
 
   Future<void> _pickSemesterStart(

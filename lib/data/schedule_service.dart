@@ -35,6 +35,42 @@ class ScheduleService {
   final _daily = <int, _DailyRun>{};
   Future<ScheduleData?>? _silent;
 
+  bool _authenticating = false;
+
+  // Authenticate in an isolated session before touching the saved account.
+  Future<bool> signIn(String username, String password) async {
+    if (_authenticating) throw const ScheduleBusyException();
+    final account = username.trim();
+    if (account.isEmpty || password.isEmpty) {
+      throw const LoginException('请填写账号和密码');
+    }
+    final revision = store.revision;
+    final api = _apiFactory();
+    _authenticating = true;
+    var handedOff = false;
+    try {
+      await api.login(
+        username: account,
+        password: password,
+        captchaUid: '',
+        answer: '',
+      );
+      if (!api.hasCookies) throw const LoginException('教务登录未通过');
+      if (revision != store.revision) throw const ScheduleException('教务账号已更改');
+      await store.saveSetup(account: account, password: password, roomNo: '');
+      final key = store.revision;
+      final run = _daily[key] = _DailyRun();
+      handedOff = true;
+      return await (run.result = _dailySync(clock(), key, run, verified: api)
+          .whenComplete(() {
+            if (identical(_daily[key], run)) _daily.remove(key);
+          }));
+    } finally {
+      if (!handedOff) api.close();
+      _authenticating = false;
+    }
+  }
+
   Future<void> begin() async {
     if (ScheduleWindow.paused(clock())) throw const SchedulePausedException();
     final revision = store.revision;
@@ -107,27 +143,41 @@ class ScheduleService {
     final revision = store.revision;
     final pending = _daily[revision];
     if (pending != null) return pending.result;
+    if (_authenticating) return Future.value(false);
     final run = _daily[revision] = _DailyRun();
     return run.result = _dailySync(current, revision, run).whenComplete(() {
       _daily.remove(revision);
     });
   }
 
-  Future<bool> _dailySync(DateTime current, int revision, _DailyRun run) async {
-    ScheduleApi? api;
+  Future<bool> _dailySync(
+    DateTime current,
+    int revision,
+    _DailyRun run, {
+    ScheduleApi? verified,
+  }) async {
+    ScheduleApi? api = verified;
     RefreshLease? lease;
     try {
       lease = await store.claimRefresh(
         schedule: true,
         expectedRevision: revision,
-        dailyAt: current,
+        dailyAt: verified == null ? current : null,
       );
-      if (lease == null || store.passwordRejected) return false;
+      if (lease == null || (verified == null && store.passwordRejected)) {
+        return false;
+      }
       final cookiesOnly = defaultTargetPlatform == TargetPlatform.iOS;
-      final raw = await store.readScheduleCookies();
+      final raw = verified == null ? await store.readScheduleCookies() : null;
       if (revision != store.revision) return false;
-      if (cookiesOnly && (raw == null || raw.trim().isEmpty)) return false;
-      api = _apiFactory()..previous = store.originalSchedule;
+      if (verified == null &&
+          cookiesOnly &&
+          (raw == null || raw.trim().isEmpty)) {
+        return false;
+          }
+      api ??= _apiFactory();
+      api.previous = store.originalSchedule;
+      if (verified != null) api.forceFull = true;
       if (raw != null && raw.isNotEmpty) {
         api.importCookiesJson(raw);
       }
@@ -145,7 +195,10 @@ class ScheduleService {
           data = null;
         }
       }
-      if (data == null && !cookiesOnly && revision == store.revision) {
+      if (verified == null &&
+          data == null &&
+          !cookiesOnly &&
+          revision == store.revision) {
         data = await _silentLoginAndFetch(api, lease);
       }
       if (data == null) throw const ScheduleSessionExpiredException();
