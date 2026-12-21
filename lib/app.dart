@@ -176,7 +176,7 @@ class _NewClassAppState extends State<NewClassApp> with WidgetsBindingObserver {
   }
 
   void _applyWidgetUri(Uri? uri) {
-    if (uri?.scheme != 'newclass') return;
+    if (uri?.scheme != 'newclass' && uri?.scheme != 'weiclass') return;
 
     final previous = _destination.value;
     _destination.value = switch (uri!.host) {

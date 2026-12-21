@@ -1,0 +1,42 @@
+name: WeiClass iPhone beta
+on:
+  workflow_dispatch:
+  push:
+    branches: [ios-beta]
+permissions:
+  contents: read
+jobs:
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - name: Build unsigned iPhone release
+        run: |
+          xcodebuild -version
+          flutter pub get
+          flutter build ios --release --no-codesign --no-pub
+      - name: Verify and package
+        run: |
+          cd build/ios/iphoneos
+          test -x Runner.app/Runner
+          test -f Runner.app/Frameworks/App.framework/flutter_assets/assets/campus_map.jpg
+          test "$(plutil -extract CFBundleIdentifier raw Runner.app/Info.plist)" = com.arhx.weiclass
+          test "$(plutil -extract CFBundleDisplayName raw Runner.app/Info.plist)" = WeiClass
+          mkdir Payload
+          mv Runner.app Payload/
+          zip -qry WeiClass-iOS-unsigned.ipa Payload
+          unzip -tq WeiClass-iOS-unsigned.ipa
+          shasum -a 256 WeiClass-iOS-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WeiClass-iOS
+          path: build/ios/iphoneos/*.ipa
+          if-no-files-found: error
