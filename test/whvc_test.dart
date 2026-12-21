@@ -7,7 +7,83 @@ import 'package:newclass/data/cookie_session.dart';
 import 'package:newclass/data/schedule_api.dart';
 
 void main() {
-  test('Sunday zero and empty placeholders', () {
+  test('WHVC 17th week, dates override current week number', () async {
+    final api = ScheduleApi(
+      session: CookieSession(
+        client: MockClient((req) async {
+          final w = int.tryParse(req.url.queryParameters['week'] ?? '') ?? 17;
+          final date = DateTime(2026, 12, 21).add(Duration(days: (w - 17) * 7));
+          final data = switch (req.url.pathSegments.last) {
+            'teachingWeek' => [
+              for (int i = 1; i <= 19; i++) {'week': i},
+            ],
+            'Get_sjkbms' => [
+              {'mrms': 1, 'kbjcmsid': 'M'},
+            ],
+            _ => [
+              {
+                'week': 17,
+                'date': [
+                  {'mxrq': date.toIso8601String()},
+                ],
+                'item': [
+                  [
+                    [
+                      {
+                        'courseName': 'MCU',
+                        'classTime': '101020304',
+                        'location': 'C205',
+                      },
+                    ],
+                  ],
+                  [
+                    [
+                      {
+                        'courseName': 'APP',
+                        'classTime': '205060708',
+                        'location': 'C204',
+                      },
+                    ],
+                  ],
+                  [],
+                  [],
+                  [
+                    [
+                      {
+                        'courseName': 'MCU',
+                        'classTime': '501020304',
+                        'location': 'C209',
+                      },
+                    ],
+                  ],
+                  [],
+                  [],
+                ],
+              },
+            ],
+          };
+          return http.Response(jsonEncode({'code': 1, 'data': data}), 200);
+        }),
+      ),
+    )..importCookiesJson('{"whvc":"mock"}');
+    final result = await api.fetchSchedule();
+    expect(result.coursesFor(week: 16, day: 1).single.room, 'C205');
+    expect(result.coursesFor(week: 17, day: 5).single.room, 'C209');
+    expect(result.coursesFor(week: 17, day: 1).single.timeRange, '08:20-12:00');
+    expect(result.coursesFor(week: 17, day: 2).single.timeRange, '13:40-17:10');
+    expect(result.coursesFor(week: 1, day: 2).single.timeRange, '14:00-17:30');
+    expect(result.coursesFor(week: 19).length, 3);
+    expect(
+      ScheduleApi.bells(DateTime(2026, 9, 30)).last.timeRange,
+      '20:40-21:25',
+    );
+    expect(
+      ScheduleApi.bells(DateTime(2026, 10, 1)).last.timeRange,
+      '20:20-21:05',
+    );
+    api.close();
+  });
+  test('Monday first and empty placeholders', () {
     final courses = ScheduleApi.parseWeek([
       [
         [
@@ -25,7 +101,7 @@ void main() {
       [''],
       [],
     ], 17);
-    expect(courses.map((c) => c.day), [7, 1]);
+    expect(courses.map((c) => c.day), [1, 2]);
     expect(courses.last.sections, [1, 2]);
   });
   test(
