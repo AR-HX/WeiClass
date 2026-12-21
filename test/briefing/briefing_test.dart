@@ -46,7 +46,7 @@ void main() {
         tasks.session,
         TaskItem(title: '已完成作业', due: monday, completedAt: monday),
       );
-      store.balance = ElectricityBalance(degree: '12.34000', fetchedAt: monday);
+      store.balance = ElectricityBalance(degree: '-43.54000', fetchedAt: monday);
       store.semesterStart = monday;
       store.schedule = ScheduleData(
         semester: '2026-2027-1',
@@ -91,7 +91,7 @@ void main() {
       await pump(monday);
       expect(find.textContaining('08:30 数学 A101'), findsOneWidget);
       expect(find.textContaining('记得带伞'), findsOneWidget);
-      expect(find.textContaining('电量缓存 12.34 度'), findsOneWidget);
+      expect(find.textContaining('电量'), findsNothing);
       expect(find.textContaining('1 项已逾期'), findsOneWidget);
       expect(find.textContaining('提交实验报告'), findsNothing);
       expect(find.textContaining('已完成作业'), findsNothing);
@@ -101,12 +101,14 @@ void main() {
       );
       await tester.tap(find.text('查看明日'));
       await tester.pumpAndSettle();
+      expect(find.textContaining('电量'), findsNothing);
       expect(find.textContaining('第3节 物理'), findsOneWidget);
       expect(find.textContaining('出门多穿一层'), findsOneWidget);
       expect(find.textContaining('提交实验报告 明天 10:00'), findsOneWidget);
       await tester.tap(find.text('查看今日'));
       await tester.pumpAndSettle();
       await pump(DateTime(2026, 12, 14, 18));
+      expect(find.textContaining('电量'), findsNothing);
       expect(find.textContaining('第3节 物理'), findsOneWidget);
       expect(find.textContaining('出门多穿一层'), findsNothing);
       await pump(DateTime(2026, 12, 15));
