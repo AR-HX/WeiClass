@@ -13,7 +13,7 @@ import '../../core/ui/app_ui.dart';
 import '../../core/ui/clocktower_art.dart';
 import '../../data/schedule_api.dart';
 import '../../data/schedule_service.dart';
-import '../../data/pickup_history.dart';
+
 import '../briefing/briefing.dart';
 import '../calendar/campus_calendar.dart';
 import '../campus/campus_map.dart';

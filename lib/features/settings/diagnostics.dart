@@ -1,3 +1,5 @@
+import 'diagnostic_report.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -9,11 +11,11 @@ const _channel = MethodChannel('newclass/native');
 const _unknown = '无法检测';
 const _guides = {
   '小米 / Redmi / POCO':
-      '设置 → 应用设置 → 授权管理 → 后台自启动。允许 newclass 自启动，再到应用信息 → 省电策略，选择「无限制」。',
-  'OPPO / 一加 / realme': '设置 → 应用 → 自启动管理，允许 newclass 自启动。再到电池 → 应用耗电管理，允许后台活动。',
-  'vivo / iQOO': '设置 → 应用与权限 → 权限管理 → 自启动，允许 newclass。再到电池 → 后台耗电管理，允许后台高耗电。',
-  '荣耀': '设置 → 应用 → 应用启动管理，找到 newclass，关闭自动管理，手动允许自启动、关联启动和后台活动。',
-  '华为': '手机管家 → 应用启动管理，找到 newclass，改为手动管理，允许自动启动、关联启动和后台活动。检查电池设置中的省电模式。',
+      '设置 → 应用设置 → 授权管理 → 后台自启动。允许 WeiClass 自启动，再到应用信息 → 省电策略，选择「无限制」。',
+  'OPPO / 一加 / realme': '设置 → 应用 → 自启动管理，允许 WeiClass 自启动。再到电池 → 应用耗电管理，允许后台活动。',
+  'vivo / iQOO': '设置 → 应用与权限 → 权限管理 → 自启动，允许 WeiClass。再到电池 → 后台耗电管理，允许后台高耗电。',
+  '荣耀': '设置 → 应用 → 应用启动管理，找到 WeiClass，关闭自动管理，手动允许自启动、关联启动和后台活动。',
+  '华为': '手机管家 → 应用启动管理，找到 WeiClass，改为手动管理，允许自动启动、关联启动和后台活动。检查电池设置中的省电模式。',
 };
 
 String? _guideFor(Map<String, dynamic> data) {
@@ -126,7 +128,7 @@ class _DiagnosticsPageState extends State<DiagnosticsPage>
     );
     if (!mounted || opened == true) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('无法打开，请到系统设置 → 应用 → newclass 手动查看')),
+      const SnackBar(content: Text('无法打开，请到系统设置 → 应用 → WeiClass 手动查看')),
     );
   }
 
@@ -301,7 +303,7 @@ class _DiagnosticsPageState extends State<DiagnosticsPage>
           initiallyExpanded: brand == matched,
           children: [_note(_guides[brand]!)],
         ),
-      _row('应用信息', '查看 newclass 的权限、电池和后台活动设置', target: 'app'),
+      _row('应用信息', '查看 WeiClass 的权限、电池和后台活动设置', target: 'app'),
     ]);
   }
 
@@ -309,7 +311,21 @@ class _DiagnosticsPageState extends State<DiagnosticsPage>
   Widget build(BuildContext context) {
     final local = _local;
     return Scaffold(
-      appBar: AppBar(title: const Text('后台刷新诊断')),
+      appBar: AppBar(
+        title: const Text('后台刷新诊断'),
+        actions: [
+          IconButton(
+            tooltip: '导出诊断报告',
+            icon: const Icon(Icons.ios_share_rounded),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => const DiagnosticReportPage(),
+              ),
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,
@@ -359,7 +375,6 @@ class _DiagnosticsPageState extends State<DiagnosticsPage>
                       _note('实际执行由 iOS 安排，可能延迟或跳过。'),
                       if (local != null) ...[
                         _business('后台课表同步', local.schedule),
-                        _business('后台电量查询', local.power),
                       ],
                     ]),
                   ],
@@ -368,11 +383,6 @@ class _DiagnosticsPageState extends State<DiagnosticsPage>
                       _note('暂时无法读取本机记录')
                     else ...[
                       _row('最近教务同步', _time(local.syncedAt)),
-                      _row('电量成功查询', _time(local.queriedAt)),
-                      _row('最近发现电量变化', _time(local.changedAt)),
-                      _note(
-                        '这里包含前台和后台查询。学校读数可能延迟，连续查到相同读数时，只更新查询时间。首次读数不计为变化。',
-                      ),
                     ],
                   ]),
                   if (_android) ...[
@@ -387,7 +397,6 @@ class _DiagnosticsPageState extends State<DiagnosticsPage>
                       if (local != null) ...[
                         const Divider(),
                         _business('后台课表同步', local.schedule),
-                        _business('后台电量查询', local.power),
                         _note('后台记录也包含桌面组件发起的刷新。任务运行后可能跳过查询，只有实际更新成功才记为成功。'),
                       ],
                     ]),

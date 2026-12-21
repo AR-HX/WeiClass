@@ -235,12 +235,10 @@ class WeatherService extends ChangeNotifier {
     }
   }
 
-  // 南京理工大学泰州科技学院，泰州市梅兰东路 8 号 (https://www.nustti.edu.cn/).
-  // Approximate campus centre, © OpenStreetMap contributors, ODbL
-  // https://www.openstreetmap.org/way/1036189998
+  // Fixed location in Huancui, Weihai.
   static final endpoint = Uri.https('api.open-meteo.com', '/v1/forecast', {
-    'latitude': '32.466',
-    'longitude': '119.935',
+    'latitude': '37.50',
+    'longitude': '122.11',
     'timezone': 'Asia/Shanghai',
     'forecast_days': '2',
     'current': 'temperature_2m,apparent_temperature,weather_code,relative_humidity_2m,wind_speed_10m,is_day',

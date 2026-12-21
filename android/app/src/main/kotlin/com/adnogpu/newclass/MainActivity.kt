@@ -83,6 +83,10 @@ class MainActivity : FlutterActivity() {
                     "pickTaskImage" -> taskImages.pick(this, result)
                     "pickWidgetImage" -> widgetImages.pick(this, result)
                     "shareSemesterReport" -> SemesterReportShare.handle(this, call, result)
+                    "openOriginalSite" -> result.success(runCatching {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://newclass.afsmc.cn/")))
+                        true
+                    }.getOrDefault(false))
                     "openWeatherSource" -> {
                         val url = if (call.argument<Boolean>("license") == true)
                             "https://creativecommons.org/licenses/by/4.0/" else "https://open-meteo.com/"

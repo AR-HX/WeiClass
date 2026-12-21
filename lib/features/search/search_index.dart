@@ -7,7 +7,7 @@ enum SearchGroup {
   course('课程'),
   task('作业'),
   calendar('校历'),
-  campus('校园'),
+  campus('学习'),
   settings('设置');
 
   const SearchGroup(this.label);

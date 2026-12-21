@@ -6,7 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/storage/settings_store.dart';
 import '../../core/ui/app_ui.dart';
 import '../calendar/campus_calendar.dart';
-import '../classrooms/classrooms.dart';
+import '../campus/campus_map.dart';
 import '../friends/friends.dart';
 import '../report/semester_report.dart';
 import '../schedule/insights.dart';
@@ -142,13 +142,13 @@ class _StudyScreenState extends State<StudyScreen> {
                 spacing: wide ? 16 : 24,
                 children: [
                   for (final group in const [
-                    _Group('日程与自习', [
+                    _Group('日程与校园', [
                       (
                         '校历与倒计时',
                         Icons.event_available_outlined,
                         CalendarPage(),
                       ),
-                      ('空教室查询', Icons.meeting_room_outlined, ClassroomsPage()),
+                      ('校园地图', Icons.map_outlined, CampusMapPage()),
                       ('好友课表', Icons.people_outline_rounded, FriendsPage()),
                     ]),
                     _Group('课表与学期', [

@@ -31,23 +31,23 @@ class AppVersion {
       if (isIOS) {
         final version = await iosBundle();
         final edition = version.extended ? '增强版' : '标准版';
-        return 'newclass ${version.name} (${version.code}) · $edition';
+        return 'WeiClass ${version.name} (${version.code}) · $edition';
       }
       if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
-        return 'newclass';
+        return 'WeiClass';
       }
       final result = await _channel.invokeMapMethod<String, dynamic>(
         'appVersion',
       );
       final name = '${result?['name'] ?? ''}'.trim();
-      if (name.isEmpty) return 'newclass';
+      if (name.isEmpty) return 'WeiClass';
       final code = result?['code'];
       if (code is num) {
-        return 'newclass $name (${code.toInt()})';
+        return 'WeiClass $name (${code.toInt()})';
       }
-      return 'newclass $name';
+      return 'WeiClass $name';
     } catch (_) {
-      return 'newclass';
+      return 'WeiClass';
     }
   }
 }

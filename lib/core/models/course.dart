@@ -5,7 +5,7 @@ class Course {
     required this.sections,
     required this.weeks,
     this.teacher = '',
-    this.room = '',
+    String room = '',
     this.rawWeeks = '',
     this.rawPeriod = '',
     this.flag = '',
@@ -16,11 +16,15 @@ class Course {
     this.editId = '',
     this.movedFromWeek,
     this.makeupFrom,
-  });
+    // Keep the full room when storing a course.
+    // ignore: prefer_initializing_formals
+  }) : _room = room;
 
   final String name;
   final String teacher;
-  final String room;
+  final String _room;
+  static final _code = RegExp(r'^[A-Za-z]{1,3}[- ]?[0-9]{3,4}(?![0-9])');
+  String get room => _code.firstMatch(_room.trim())?.group(0) ?? _room;
   final int day;
   final List<int> sections;
   final List<int> weeks;
@@ -58,7 +62,7 @@ class Course {
   }) => Course(
     name: name ?? this.name,
     teacher: teacher ?? this.teacher,
-    room: room ?? this.room,
+    room: room ?? _room,
     day: day ?? this.day,
     sections: sections ?? this.sections,
     weeks: weeks ?? this.weeks,
@@ -89,7 +93,7 @@ class Course {
   Map<String, dynamic> toJson() => {
     'name': name,
     'teacher': teacher,
-    'room': room,
+    'room': _room,
     'day': day,
     'sections': sections,
     'weeks': weeks,

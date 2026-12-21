@@ -12,16 +12,12 @@ import '../../core/storage/settings_store.dart';
 import '../../core/widgets/widget_data.dart';
 import '../../core/widgets/planner_bridge.dart';
 import '../../theme/appearance.dart';
-import '../backup/backup.dart';
 import '../schedule/cat_profile.dart';
 import '../schedule/home_layout.dart';
 import '../schedule/schedule_preferences.dart';
 import '../wallpaper/wallpaper.dart';
-import '../update/update_preferences.dart';
 import 'diagnostics.dart';
 import 'cache_management.dart';
-import 'diagnostic_report.dart';
-import 'usage_preferences.dart';
 import 'widget_preferences.dart';
 import 'about_page.dart';
 
@@ -72,16 +68,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: 22),
           _SettingsPanel(
-            title: '住宿与学期',
+            title: '学期设置',
             children: [
-              _SettingsRow(
-                icon: Icons.meeting_room_outlined,
-                accent: scheme.tertiary,
-                label: '宿舍房间号',
-                value: store.roomNo,
-                onTap: () => _editRoom(context, store),
-              ),
-              separator,
               _SettingsRow(
                 icon: Icons.calendar_today_outlined,
                 accent: scheme.secondary,
@@ -150,32 +138,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: '数据与诊断',
             children: [
               _SettingsRow(
-                icon: Icons.qr_code_rounded,
-                label: '备份与恢复',
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const BackupPage()),
-                ),
-              ),
-              separator,
-              _SettingsRow(
                 icon: Icons.cleaning_services_outlined,
                 label: '缓存管理',
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute<void>(
                     builder: (_) => const CacheManagementPage(),
-                  ),
-                ),
-              ),
-              separator,
-              _SettingsRow(
-                icon: Icons.article_outlined,
-                label: '导出诊断报告',
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const DiagnosticReportPage(),
                   ),
                 ),
               ),
@@ -195,13 +163,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 14),
           const Card(
             clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                HapticFeedbackTile(),
-                Divider(indent: 16, endIndent: 16),
-                UsagePreferences(),
-              ],
-            ),
+            child: Column(children: [HapticFeedbackTile()]),
           ),
           const SizedBox(height: 22),
           const Padding(
@@ -236,24 +198,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               FutureBuilder<String>(
                 future: _versionLabel,
-                builder: (context, snapshot) => _SettingsRow(
-                  icon: Icons.system_update_alt_rounded,
-                  label: '检查更新',
-                  value: snapshot.data ?? 'newclass',
-                  onTap: () => openUpdateCenter(context),
+                builder: (context, snapshot) => Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      snapshot.data ?? 'WeiClass',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
                 ),
               ),
               separator,
               _SettingsRow(
                 icon: Icons.info_outline_rounded,
-                label: '关于 NewClass',
-                value: '作者 · adnogpu',
+                label: '关于 WeiClass',
+                value: '作者 · ARHX',
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute<void>(builder: (_) => const AboutPage()),
                 ),
               ),
-              const UpdatePreferences(),
             ],
           ),
         ],
@@ -334,21 +299,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await store.updatePassword(value);
   }
 
-  Future<void> _editRoom(BuildContext context, SettingsStore store) async {
-    final value = await _showTextEditor(
-      context,
-      title: '宿舍房间号',
-      initial: store.roomNo,
-      hint: '2620',
-      numeric: true,
-      validator: (value) =>
-          SettingsStore.isValidRoomNo(value) ? null : '房间号应为 3-6 位数字',
-    );
-    if (value == null || !context.mounted) return;
-    if (value == store.roomNo) return;
-    await store.updateRoomNo(value);
-  }
-
   Future<void> _pickSemesterStart(
     BuildContext context,
     SettingsStore store,
@@ -410,7 +360,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: [
             const SectionLabel(text: '手动添加'),
             const SizedBox(height: 4),
-            Text('长按桌面空白处 → 添加小部件 → newclass → $name'),
+            Text('长按桌面空白处 → 添加小部件 → WeiClass → $name'),
             const SizedBox(height: 16),
             Text(
               '小米 / Redmi 权限设置',

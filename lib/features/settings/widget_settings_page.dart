@@ -68,7 +68,7 @@ class _WidgetSettingsPageState extends State<WidgetSettingsPage>
         content: Text(
           ok
               ? '已请求添加${kind.title}，确认后可在上方单独设置'
-              : '长按桌面空白处，选择「小部件 → newclass → ${kind.title}」手动添加',
+              : '长按桌面空白处，选择「小部件 → WeiClass → ${kind.title}」手动添加',
         ),
       ),
     );
@@ -107,7 +107,7 @@ class _WidgetSettingsPageState extends State<WidgetSettingsPage>
               Text('添加到主屏幕', style: title),
               const SizedBox(height: 8),
               const Text(
-                '长按主屏幕空白处，点「编辑」或「+」，选择「添加小组件」。搜索 newclass，左右滑动选择尺寸，再点「添加小组件」。',
+                '长按主屏幕空白处，点「编辑」或「+」，选择「添加小组件」。搜索 WeiClass，左右滑动选择尺寸，再点「添加小组件」。',
               ),
               const Divider(height: 32),
               Text('可用组件', style: title),
@@ -120,7 +120,7 @@ class _WidgetSettingsPageState extends State<WidgetSettingsPage>
                     CampusWidget.nextClass => '下一次上课的日期、时间和教室',
                     CampusWidget.week => '本周七天的课程安排',
                     CampusWidget.cat => '随课表和作息变化，点按进入猫咪小屋',
-                    CampusWidget.weather => '泰州校园气温、天气和降水概率',
+                    CampusWidget.weather => '威海环翠区气温、天气和降水概率',
                     CampusWidget.power => '寝室剩余电量和最近一次变化',
                     CampusWidget.combined => '课表与电量，大号组件还显示天气和待办',
                     CampusWidget.tasks => '按截止时间排列的未完成任务',

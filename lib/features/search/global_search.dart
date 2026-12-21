@@ -5,13 +5,9 @@ import 'package:provider/provider.dart';
 
 import '../../core/storage/settings_store.dart';
 import '../../theme/appearance.dart';
-import '../backup/backup.dart';
 import '../calendar/calendar_data.dart';
 import '../calendar/campus_calendar.dart';
 import '../campus/campus_map.dart';
-import '../campus/campus_screen.dart';
-import '../classrooms/classrooms.dart';
-import '../electricity/electricity_screen.dart';
 import '../friends/friends.dart';
 import '../report/semester_report.dart';
 import '../schedule/cat_profile.dart';
@@ -25,7 +21,6 @@ import '../settings/widget_settings_page.dart';
 import '../tasks/task_model.dart';
 import '../tasks/task_store.dart';
 import '../tasks/tasks.dart';
-import '../update/update_preferences.dart';
 import '../wallpaper/wallpaper.dart';
 import 'search_index.dart';
 
@@ -42,13 +37,6 @@ Widget _panel(String title, Widget child) => Scaffold(
 );
 
 final _shortcuts = <SearchEntry<Widget>>[
-  SearchEntry(
-    SearchGroup.campus,
-    '空教室查询',
-    '空闲时段、教学楼与收藏',
-    const ClassroomsPage(),
-    '自习 座位',
-  ),
   SearchEntry(
     SearchGroup.campus,
     '好友课表',
@@ -72,17 +60,6 @@ final _shortcuts = <SearchEntry<Widget>>[
   ),
   SearchEntry(SearchGroup.campus, '学期回顾', '生成学期报告', const SemesterReportPage()),
   SearchEntry(SearchGroup.campus, '课表变动', '近期教务变更', const ChangesPage(), '调课'),
-  SearchEntry(
-    SearchGroup.campus,
-    '宿舍电费',
-    '电量与用电历史',
-    Scaffold(
-      appBar: AppBar(title: const Text('宿舍电费')),
-      body: const ElectricityScreen(embedded: true),
-    ),
-    '寝室',
-  ),
-  SearchEntry(SearchGroup.campus, '快递身份码', '淘宝与拼多多', const IdentityPage()),
   SearchEntry(SearchGroup.campus, '校园地图', '离线查看，双指缩放', const CampusMapPage()),
   SearchEntry(
     SearchGroup.settings,
@@ -120,13 +97,6 @@ final _shortcuts = <SearchEntry<Widget>>[
   ),
   SearchEntry(
     SearchGroup.settings,
-    '备份与恢复',
-    '个人设置码 · 扫码或从图片恢复',
-    const BackupPage(),
-    '换机 二维码 迁移',
-  ),
-  SearchEntry(
-    SearchGroup.settings,
     '后台运行与刷新诊断',
     '权限、电池和后台记录',
     const DiagnosticsPage(),
@@ -141,15 +111,8 @@ final _shortcuts = <SearchEntry<Widget>>[
   ),
   SearchEntry(
     SearchGroup.settings,
-    '应用更新',
-    '下载线路与更新偏好',
-    _panel('应用更新', const UpdatePreferences()),
-    '版本',
-  ),
-  SearchEntry(
-    SearchGroup.settings,
     '账号与学期',
-    '教务账号、宿舍房间号、开学日期',
+    '教务账号、开学日期',
     const SettingsScreen(),
     '密码 设置',
   ),

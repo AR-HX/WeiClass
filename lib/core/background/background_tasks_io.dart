@@ -92,7 +92,7 @@ Future<void> runBackgroundRefresh(
   if (!electricityOnly) {
     await _refreshScheduleIfDue(store, journal, scheduleApi, clock);
   }
-  if (!store.hasValidRoom) {
+  if (!electricityOnly || !store.hasValidRoom) {
     await journal.record(schedule: false, outcome: RefreshOutcome.unconfigured);
     return;
   }

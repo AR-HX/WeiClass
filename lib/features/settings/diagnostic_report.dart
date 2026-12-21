@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/background/background_diagnostics.dart';
 import '../schedule/schedule_export.dart' show saveScheduleExport;
 
-const _fileName = 'newclass-diagnostics.txt';
+const _fileName = 'WeiClass-diagnostics.txt';
 bool get _mobile =>
     !kIsWeb &&
     (defaultTargetPlatform == TargetPlatform.android ||
@@ -41,7 +41,7 @@ String diagnosticReport({
   });
   final next = system['nextAt'];
   final lines = <String>[
-    'newclass 诊断报告',
+    'WeiClass 诊断报告',
     '检测时间（本地） ${time(checked)}',
     '系统调度 $work',
     if (work == 'ENQUEUED')

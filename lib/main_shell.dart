@@ -40,11 +40,6 @@ class _MainShellState extends State<_MainShell>
       icon: Icons.menu_book_outlined,
       active: Icons.menu_book_rounded,
     ),
-    _MainTab.campus: (
-      label: '校园',
-      icon: Icons.account_balance_outlined,
-      active: Icons.account_balance_rounded,
-    ),
     _MainTab.settings: (
       label: '设置',
       icon: Icons.settings_outlined,
@@ -87,15 +82,7 @@ class _MainShellState extends State<_MainShell>
   void _select(_MainTab tab) {
     if (tab != _currentTab) unawaited(AppHaptics.tap());
     FocusManager.instance.primaryFocus?.unfocus();
-    widget.destination.value = (
-      main: tab,
-      campus: widget.destination.value.campus,
-    );
-  }
-
-  void _selectCampus(CampusTab tab) {
-    FocusManager.instance.primaryFocus?.unfocus();
-    widget.destination.value = (main: _MainTab.campus, campus: tab);
+    widget.destination.value = (main: tab);
   }
 
   @override
@@ -168,8 +155,7 @@ class _MainShellState extends State<_MainShell>
                       index: switch (tab) {
                         _MainTab.today || _MainTab.week => 0,
                         _MainTab.study => 1,
-                        _MainTab.campus => 2,
-                        _MainTab.settings => 3,
+                        _MainTab.settings => 2,
                       },
                       sizing: StackFit.expand,
                       children: [
@@ -181,23 +167,10 @@ class _MainShellState extends State<_MainShell>
                             now: widget.now,
                             showToday: _scheduleTab == _MainTab.today,
                             active: tab == _MainTab.today,
-                            onPower: () => _selectCampus(CampusTab.electricity),
-                            onPickup: () => _selectCampus(CampusTab.pickup),
                           ),
                         ),
                         if (tab == _MainTab.study)
                           _limit(760, StudyScreen(now: widget.now))
-                        else
-                          const SizedBox.shrink(),
-                        if (_visited.contains(_MainTab.campus))
-                          _limit(
-                            760,
-                            CampusScreen(
-                              tab: destination.campus,
-                              onSelected: _selectCampus,
-                              active: tab == _MainTab.campus,
-                            ),
-                          )
                         else
                           const SizedBox.shrink(),
                         if (_visited.contains(_MainTab.settings))

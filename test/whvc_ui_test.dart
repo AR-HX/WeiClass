@@ -1,0 +1,119 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:newclass/app.dart';
+import 'package:newclass/core/models/course.dart';
+import 'package:newclass/core/storage/settings_store.dart';
+import 'package:newclass/core/widgets/widget_data.dart';
+import 'package:newclass/data/electricity_api.dart';
+import 'package:newclass/data/electricity_service.dart';
+import 'package:newclass/data/schedule_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fakes.dart';
+
+Future<SettingsStore> _pumpApp(
+  WidgetTester tester, {
+  bool configured = false,
+  ScheduleService Function(SettingsStore, WidgetPublisher)?
+  createScheduleService,
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
+  final store = SettingsStore(prefs, FakeCredentialStore());
+  await store.load();
+  if (configured) {
+    await store.saveSetup(
+      account: 'testuser',
+      password: 'secret',
+      roomNo: '2620',
+    );
+  }
+  final widgets = WidgetPublisher(enabled: false);
+  final electricityApi = ElectricityApi(
+    client: MockClient((_) async => http.Response('unavailable', 500)),
+    baseUrl: 'https://example.test/epay/wxpage/wanxiao',
+  );
+  addTearDown(electricityApi.close);
+  await tester.pumpWidget(
+    NewClassApp(
+      store: store,
+      electricityService: ElectricityService(
+        api: electricityApi,
+        store: store,
+        widgets: widgets,
+      ),
+      scheduleService:
+          createScheduleService?.call(store, widgets) ??
+          ScheduleService(store: store, widgets: widgets),
+      widgets: widgets,
+      enablePlatformServices: false,
+    ),
+  );
+  await tester.pumpAndSettle();
+  return store;
+}
+
+void main() {
+  test('short room codes keep the unmodified stored value', () {
+    const c = Course(
+      name: 'MCU',
+      day: 1,
+      weeks: [1],
+      sections: [1, 2],
+      room: 'C205ICT实训室2（物联网）',
+    );
+    expect(c.room, 'C205');
+    expect(c.copyWith(day: 2).toJson()['room'], 'C205ICT实训室2（物联网）');
+    expect(c.copyWith(room: 'X612实验室').room, 'X612');
+    expect(c.copyWith(room: '东操场').room, '东操场');
+  });
+  testWidgets('WeiClass navigation, map, settings and about', (t) async {
+    t.view.physicalSize = const Size(420, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    await _pumpApp(t, configured: true);
+    expect(find.text('校园'), findsNothing);
+    Future<void> open(String text) async {
+      final hit = find.text(text).last;
+      await t.ensureVisible(hit);
+      await t.pumpAndSettle();
+      await t.tap(hit);
+      await t.pumpAndSettle();
+    }
+
+    await open('学习');
+    await open('校园地图');
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    await open('设置');
+    expect(find.text('宿舍房间号'), findsNothing);
+    await t.drag(find.byType(ListView).last, const Offset(0, -450));
+    await t.pumpAndSettle();
+    await open('后台运行与刷新诊断');
+    expect(find.byTooltip('导出诊断报告'), findsOneWidget);
+    await t.pump(const Duration(seconds: 6));
+    await t.tap(find.byTooltip('导出诊断报告'));
+    await t.pumpAndSettle();
+    expect(find.text('诊断报告'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    await t.drag(find.byType(ListView).last, const Offset(0, -1800));
+    await t.pumpAndSettle();
+    await open('关于 WeiClass');
+    expect(find.text('ARHX'), findsOneWidget);
+    expect(find.text('adnogpu'), findsOneWidget);
+    expect(find.text('https://newclass.afsmc.cn/'), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pump(const Duration(seconds: 10));
+    await t.pumpAndSettle();
+  });
+}

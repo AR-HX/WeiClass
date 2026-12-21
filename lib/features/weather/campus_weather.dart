@@ -139,7 +139,7 @@ class _CampusWeatherState extends State<CampusWeather>
     final label = forecast == null
         ? (_service.busy ? '正在更新' : '暂不可用，点按重试')
         : fresh
-        ? '泰州 · ${forecast.sky.label} ${forecast.temperature.round()}°，${_range(day!)}${_rain(day.rain)}'
+        ? '威海环翠区 · ${forecast.sky.label} ${forecast.temperature.round()}°，${_range(day!)}${_rain(day.rain)}'
         : '缓存已过期 · ${_stamp(forecast)}';
     final sunny =
         fresh &&
@@ -240,7 +240,7 @@ class _CampusWeatherState extends State<CampusWeather>
               final day = forecast?.days.first;
               final summary = forecast == null
                   ? '校园天气'
-                  : '${fresh ? '泰州' : '已过期'} · ${forecast.sky.label} ${forecast.temperature.round()}°';
+                  : '${fresh ? '威海环翠区' : '已过期'} · ${forecast.sky.label} ${forecast.temperature.round()}°';
               return LayoutBuilder(
                 builder: (context, constraints) {
                   final large =
@@ -367,7 +367,7 @@ class _ForecastSheet extends StatelessWidget {
                 const CloseButton(),
               ],
             ),
-            Text('泰州 · 梅兰东路 8 号附近', style: theme.textTheme.bodySmall),
+            Text('威海市环翠区', style: theme.textTheme.bodySmall),
             const SizedBox(height: 12),
             if (data == null) ...[
               Text(busy ? '正在更新天气…' : '天气暂不可用，请检查网络后重试。'),
