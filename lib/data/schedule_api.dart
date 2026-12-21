@@ -74,6 +74,7 @@ class ScheduleApi {
   static const casService = '$casBase/sjd/';
   final CookieSession session;
   ScheduleData? previous;
+  bool forceFull = false;
   String _token = '';
   bool get hasCookies => _token.isNotEmpty;
   void close() => session.close();
@@ -179,32 +180,51 @@ class ScheduleApi {
 
   Future<ScheduleData> fetchSchedule() async {
     if (!hasCookies) throw const ScheduleSessionExpiredException();
+    var stage = '教学周';
     try {
       final now = DateTime.now();
-      final weeks = ((await _post('teachingWeek'))['data'] as List)
-          .map((e) => int.tryParse('${e['week']}'))
-          .whereType<int>()
-          .where((w) => w > 0 && w <= 35)
-          .toSet();
-      final modes = (await _post('Get_sjkbms'))['data'] as List;
-      final mode =
-          modes.where((e) => '${e['mrms']}' == '1').firstOrNull ?? modes.first;
-      final id = mode['kbjcmsid'].toString();
+      int? number(dynamic value) {
+        final match = RegExp(r'^第?\s*([0-9]{1,2})\s*周?$')
+            .firstMatch('$value'.trim());
+        return match == null ? null : int.tryParse(match[1]!);
+      }
+
+      final rawWeeks = (await _post('teachingWeek'))['data'];
+      final weeks = <int>{};
+      if (rawWeeks is List) {
+        for (final row in rawWeeks) {
+          final w = number(row is Map ? row['week'] : row);
+          if (w != null && w >= 1 && w <= 35) weeks.add(w);
+        }
+      }
+      stage = '节次模式';
+      final modes = (await _post('Get_sjkbms'))['data'];
+      String id = '';
+      if (modes is List) {
+        for (final mode in modes.whereType<Map>()) {
+          id = (mode['kbjcmsid'] ?? '').toString();
+          if ('${mode['mrms']}' == '1') break;
+          id = '';
+        }
+      }
       Future<Map> load(String week) async {
+        stage = week.isEmpty ? '当前周数据' : '第$week周数据';
         final reply = await _post('student/curriculum', {
           'week': week,
           'kbjcmsid': id,
         });
-        return (reply['data'] as List).first as Map;
+        final data = reply['data'];
+        if (data is Map) return data;
+        if (data is List && data.isNotEmpty && data.first is Map)
+          return data.first as Map;
+        throw const FormatException();
       }
 
       final current = await load('');
-      if (weeks.isEmpty ||
-          weeks.length != weeks.reduce((a, b) => a > b ? a : b)) {
-        throw const FormatException();
-      }
-      final week = int.parse('${current['week']}');
-      if (!weeks.contains(week)) throw const FormatException();
+      stage = '当前周编号';
+      final week = number(current['week']) ?? number(current['zc']);
+      if (week == null || week < 1 || week > 35) throw const FormatException();
+      weeks.add(week);
       final dates = current['date'];
       final firstDay = dates is List && dates.isNotEmpty && dates.first is Map
           ? DateTime.tryParse("${dates.first['mxrq']}".replaceAll('/', '-'))
@@ -216,27 +236,42 @@ class ScheduleApi {
       final term = '$year-${year + 1}-${fall ? 1 : 2}';
       final old = previous;
       final full =
+          forceFull ||
           old == null ||
           old.semester != term ||
           old.timeModeId != id ||
           old.weekCount != weeks.reduce((a, b) => a > b ? a : b) ||
           old.fetchedAt.day != now.day ||
           old.fetchedAt.month != now.month;
-      final refresh = full
-          ? weeks
-          : {week, if (weeks.contains(week + 1)) week + 1};
+      final refresh = <int>{
+        week,
+        if (weeks.contains(week + 1)) week + 1,
+        if (full) ...weeks,
+      };
       final courses = <Course>[];
-      if (!full) {
+      final done = <int>{};
+      final missed = <int>[];
+      for (final w in refresh) {
+        try {
+          final page = w == week ? current : await load('$w');
+          stage = '第$w周编号';
+          final returned = number(page['week'] ?? page['zc']);
+          if (returned != w) throw const FormatException();
+          stage = '第$w周课程节次';
+          courses.addAll(parseWeek(page['item'], w));
+          done.add(w);
+        } on FormatException {
+          if (w == week) rethrow;
+          missed.add(w);
+        }
+      }
+      if (old != null && old.semester == term) {
         for (final c in old.courses) {
-          final keep = c.weeks.where((w) => !refresh.contains(w)).toList();
+          final keep = c.weeks.where((w) => !done.contains(w)).toList();
           if (keep.isNotEmpty) courses.add(c.copyWith(weeks: keep));
         }
       }
-      for (final w in refresh) {
-        final page = w == week ? current : await load('$w');
-        if ('${page['week']}' != '$w') throw const FormatException();
-        courses.addAll(parseWeek(page['item'], w));
-      }
+      stage = '合并课表';
       final merged = <String, Course>{};
       for (final c in courses) {
         final key = jsonEncode([c.name, c.teacher, c.room, c.day, c.sections]);
@@ -260,7 +295,7 @@ class ScheduleApi {
             ),
         ],
         courses: merged.values.toList(),
-        notes: const [],
+        notes: [if (missed.isNotEmpty) '未更新周次 ${missed.join(",")}'],
         fetchedAt: now,
         currentWeekHint: week,
         weekCount: weeks.reduce((a, b) => a > b ? a : b),
@@ -268,34 +303,33 @@ class ScheduleApi {
     } on ScheduleException {
       rethrow;
     } catch (_) {
-      throw const ScheduleException('威职课表格式或周次异常，未覆盖本地数据');
+      throw ScheduleException('威职同步失败（$stage），已保留本地数据');
     }
   }
 
   static List<Course> parseWeek(dynamic items, int week) {
     final result = <Course>[];
-    void visit(dynamic cell) {
+    void visit(dynamic cell, int? column) {
       if (cell is List) {
         for (final entry in cell) {
-          visit(entry);
+          visit(entry, column);
         }
         return;
       }
-      if (cell == null) return;
+      if (cell == null || cell == '' || cell == false) return;
       if (cell is! Map) throw const FormatException();
       final name = (cell['courseName'] ?? '').toString().trim();
       if (name.isEmpty) {
-        if (cell.isNotEmpty &&
-            !cell.containsKey('courseName') &&
-            !cell.containsKey('classTime')) {
+        if (cell.containsKey('kcmc') || cell.containsKey('name'))
           throw const FormatException();
-        }
         return;
       }
-      final time = '${cell['classTime']}';
-      if (!RegExp(r'^[1-7]([0-9]{2})+$').hasMatch(time)) {
+      final raw = (cell['classTime'] ?? '').toString().trim();
+      final time = raw.replaceAll(RegExp(r'[,，;\s]'), '');
+      if (!RegExp(r'^[0-7]([0-9]{2})+$').hasMatch(time)) {
         throw const FormatException();
       }
+      final day = column ?? (time[0] == '0' ? 7 : int.parse(time[0]));
       final sections = [
         for (int i = 1; i < time.length; i += 2)
           int.parse(time.substring(i, i + 2)),
@@ -304,7 +338,7 @@ class ScheduleApi {
       result.add(
         Course(
           name: name,
-          day: int.parse(time[0]),
+          day: day,
           sections: sections,
           weeks: [week],
           teacher: (cell['teacherName'] ?? '').toString(),
@@ -314,7 +348,14 @@ class ScheduleApi {
     }
 
     if (items is! List) throw const FormatException();
-    visit(items);
+    // The mobile client stores Sunday first, irrespective of display order.
+    if (items.length == 7 && items.every((v) => v == null || v is List)) {
+      for (int i = 0; i < 7; i++) {
+        visit(items[i], i == 0 ? 7 : i);
+      }
+    } else {
+      visit(items, null);
+    }
     return result;
   }
 }

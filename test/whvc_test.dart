@@ -7,6 +7,27 @@ import 'package:newclass/data/cookie_session.dart';
 import 'package:newclass/data/schedule_api.dart';
 
 void main() {
+  test('Sunday zero and empty placeholders', () {
+    final courses = ScheduleApi.parseWeek([
+      [
+        [
+          {'courseName': 'A', 'classTime': '00102'},
+        ],
+      ],
+      [
+        [
+          {'courseName': 'B', 'classTime': '101,02'},
+        ],
+      ],
+      [],
+      [{}],
+      null,
+      [''],
+      [],
+    ], 17);
+    expect(courses.map((c) => c.day), [7, 1]);
+    expect(courses.last.sections, [1, 2]);
+  });
   test(
     'WHVC login encoding',
     () => expect(
@@ -36,7 +57,7 @@ void main() {
               data = {'token': 'mock'};
             case 'teachingWeek':
               data = [
-                for (int i = 1; i <= 3; i++) {'week': i},
+                for (int i = 1; i <= 3; i++) {'week': '第0$i周'},
               ];
             case 'Get_sjkbms':
               data = [

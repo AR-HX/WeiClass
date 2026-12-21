@@ -185,7 +185,8 @@ class _ScheduleScreenState extends State<ScheduleScreen>
         if (!mounted || revision != _store.revision) return false;
         return await reviewSchedule(context, review) && mounted;
       })) {
-        if (_store.revision == revision) _snack('课表已同步');
+        if (_store.revision == revision)
+          _snack(_store.schedule?.notes.firstOrNull ?? '课表已同步');
         return;
       }
       if (!mounted || _store.revision != revision) return;
@@ -209,7 +210,7 @@ class _ScheduleScreenState extends State<ScheduleScreen>
         await _scheduleService.confirm(review);
       }
       succeeded = true;
-      _snack('课表已同步');
+      _snack(_store.schedule?.notes.firstOrNull ?? '课表已同步');
     } on SchedulePausedException catch (error) {
       cancelled = true;
       _snack(error.message);

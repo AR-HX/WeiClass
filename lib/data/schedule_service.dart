@@ -48,7 +48,9 @@ class ScheduleService {
     try {
       final raw = await store.readScheduleCookies();
       if (revision != store.revision) throw const ScheduleException('教务账号已更改');
-      final api = _api = _apiFactory(); // Manual refresh reloads every week.
+      final api = _api = _apiFactory()
+        ..previous = store.originalSchedule
+        ..forceFull = true;
       if (raw != null && raw.isNotEmpty) api.importCookiesJson(raw);
     } catch (_) {
       await end();
