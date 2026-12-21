@@ -115,6 +115,28 @@ void main() {
     expect(store.schedule!.courses.first.timeRange, '08:15-09:55');
   });
 
+  testWidgets('滑动周课表与箭头同步，首尾周不越界', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 740));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await pump(tester);
+    Future<void> swipe(double dx, int expected) async {
+      await tester.drag(find.byKey(const ValueKey('week-days')), Offset(dx, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('第 $expected 周'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+
+    await swipe(250, 1);
+    await swipe(-250, 2);
+    expect(find.text('课程乙'), findsNothing);
+    await swipe(-250, 2);
+    await swipe(250, 1);
+    expect(find.text('课程乙'), findsOneWidget);
+    await tester.tap(find.byTooltip('下一周'));
+    await tester.pumpAndSettle();
+    expect(find.text('第 2 周'), findsOneWidget);
+    await swipe(250, 1);
+  });
   testWidgets('周五打开仍展示五个工作日，横滑周末时日期和课表同步', (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 740));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -134,7 +156,7 @@ void main() {
       (tester.widget<Container>(circle).decoration! as BoxDecoration).color,
       Theme.of(tester.element(friday)).colorScheme.primary,
     );
-    await tester.drag(pane, const Offset(-185, 0));
+    await tester.drag(dates, const Offset(-185, 0));
     await tester.pumpAndSettle();
     expect(bounds.contains(tester.getCenter(find.text('周日'))), isTrue);
     expect(

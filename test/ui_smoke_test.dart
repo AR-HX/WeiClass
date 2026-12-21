@@ -398,7 +398,7 @@ void main() {
           expect(practical.height, greaterThan(seminar.height));
           if (size.width < 500) {
             await tester.drag(
-              find.byKey(const ValueKey('week-days')),
+              find.byKey(const ValueKey('week-dates')),
               const Offset(-160, 0),
             );
             await tester.pumpAndSettle();

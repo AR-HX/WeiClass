@@ -161,9 +161,6 @@ class _ScheduleScreenState extends State<ScheduleScreen>
     return slots.isEmpty ? ScheduleSlot.fallback : slots;
   }
 
-  List<Course> get _weekCourses =>
-      _store.schedule?.coursesFor(week: _week) ?? const <Course>[];
-
   DateTime _weekStart(DateTime now) {
     final start = _store.semesterStart;
     if (_store.schedule == null || start == null) {
@@ -313,11 +310,19 @@ class _ScheduleScreenState extends State<ScheduleScreen>
       showCourseDetails(context, course, week);
 
   Widget _refreshable(Widget child) {
+    bool vertical(ScrollNotification notice) =>
+        notice.metrics.axis == Axis.vertical &&
+        notice.depth == (child is _WeekPager ? 1 : 0);
     if (MediaQuery.disableAnimationsOf(context)) {
-      return RefreshIndicator.noSpinner(onRefresh: _sync, child: child);
+      return RefreshIndicator.noSpinner(
+        notificationPredicate: vertical,
+        onRefresh: _sync,
+        child: child,
+      );
     }
     return RefreshIndicator(
       onRefresh: _sync,
+      notificationPredicate: vertical,
       semanticsLabel: '下拉同步课表',
       child: child,
     );
@@ -534,42 +539,102 @@ class _ScheduleScreenState extends State<ScheduleScreen>
                 ),
               ),
         child: _refreshable(
-          IndexedStack(
-            index: _showToday ? 0 : 1,
-            sizing: StackFit.expand,
-            children: [
-              _DayAgenda(
-                key: ValueKey(DateUtils.dateOnly(now)),
-                agenda: agenda,
-                active: _showToday && widget.active,
-                now: now,
-                onPower: widget.onPower,
-                onPickup: widget.onPickup,
-                empty: agenda == null ? _emptySchedule(context) : null,
-                onOpen: _showCourse,
-              ),
-              if (agenda == null)
-                SingleChildScrollView(
+          _showToday
+              ? _DayAgenda(
+                  key: ValueKey(DateUtils.dateOnly(now)),
+                  agenda: agenda,
+                  active: _showToday && widget.active,
+                  now: now,
+                  onPower: widget.onPower,
+                  onPickup: widget.onPickup,
+                  empty: agenda == null ? _emptySchedule(context) : null,
+                  onOpen: _showCourse,
+                )
+              : agenda == null
+              ? SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.all(20),
                   child: _emptySchedule(context),
                 )
-              else
-                _WeekGrid(
-                  start: first,
+              : _WeekPager(
                   week: _week,
-                  selectedDate: _selectedDate,
-                  slots: _slots,
-                  courses: _weekCourses,
-                  onOpen: (course) => _showCourse(course, _week),
-                  now: now,
+                  count: _store.maxWeek,
+                  onChange: (week) => _shiftWeek(week - _week),
+                  buildWeek: (context, index) {
+                    final week = index + 1;
+                    return _WeekGrid(
+                      start: first.add(Duration(days: 7 * (week - _week))),
+                      week: week,
+                      selectedDate: week == _week ? _selectedDate : null,
+                      slots: _slots,
+                      courses: schedule!.coursesFor(week: week),
+                      onOpen: (course) => _showCourse(course, week),
+                      now: now,
+                    );
+                  },
                 ),
-            ],
-          ),
         ),
       ),
     );
   }
+}
+
+class _WeekPager extends StatefulWidget {
+  const _WeekPager({
+    required this.week,
+    required this.count,
+    required this.onChange,
+    required this.buildWeek,
+  });
+  final int week, count;
+  final ValueChanged<int> onChange;
+  final IndexedWidgetBuilder buildWeek;
+
+  @override
+  State<_WeekPager> createState() => _WeekPagerState();
+}
+
+class _WeekPagerState extends State<_WeekPager> {
+  late int _visible;
+
+  @override
+  void initState() {
+    super.initState();
+    _visible = widget.week;
+  }
+
+  late final _pages = PageController(
+    initialPage: widget.week - 1,
+    keepPage: false,
+  );
+
+  @override
+  void didUpdateWidget(_WeekPager oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Only external changes (picker, arrows, semester rollover) move the controller.
+    if (_visible == widget.week) return;
+    _visible = widget.week;
+    if (_pages.hasClients) _pages.jumpToPage(_visible - 1);
+  }
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => PageView.builder(
+    key: const ValueKey('week-pager'),
+    controller: _pages,
+    itemCount: widget.count,
+    itemBuilder: widget.buildWeek,
+    onPageChanged: (index) {
+      if (_visible == index + 1) return;
+      _visible = index + 1;
+      widget.onChange(_visible);
+    },
+  );
 }
 
 class _HeaderAction extends StatelessWidget {

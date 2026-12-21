@@ -16,12 +16,16 @@ class _MainShellState extends State<_MainShell>
   final Set<_MainTab> _visited = {_MainTab.today};
   late final _pageMotion = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 205),
+    duration: const Duration(milliseconds: 300),
     value: 1,
   );
   late _MainTab _currentTab;
-  _MainTab _scheduleTab = _MainTab.today;
+  _MainTab? _outgoing;
   double _motionDirection = 0;
+  double _startProgress = 0;
+  double get _progress =>
+      _startProgress +
+      (1 - _startProgress) * Curves.easeOutCubic.transform(_pageMotion.value);
   bool _reduceMotion = false;
 
   static const _items = {
@@ -72,8 +76,13 @@ class _MainShellState extends State<_MainShell>
   void _rememberDestination() {
     final main = widget.destination.value.main;
     _visited.add(main);
-    if (main == _MainTab.today || main == _MainTab.week) _scheduleTab = main;
+
     if (main == _currentTab) return;
+    // Reversing a transition should pick up both cards at their current positions.
+    _startProgress = _pageMotion.isAnimating && main == _outgoing
+        ? 1 - _progress
+        : 0;
+    _outgoing = _currentTab;
     _motionDirection = main.index > _currentTab.index ? 1 : -1;
     _currentTab = main;
     if (!_reduceMotion) _pageMotion.forward(from: 0);
@@ -132,51 +141,12 @@ class _MainShellState extends State<_MainShell>
                   ),
                 Expanded(
                   key: const ValueKey('pages'),
-                  child: AnimatedBuilder(
-                    animation: _pageMotion,
-                    builder: (context, child) {
-                      final progress = Curves.easeOutCubic.transform(
-                        _pageMotion.value,
-                      );
-                      return ClipRect(
-                        child: Opacity(
-                          opacity: .72 + .28 * progress,
-                          child: FractionalTranslation(
-                            translation: Offset(
-                              _motionDirection * .022 * (1 - progress),
-                              0,
-                            ),
-                            child: child,
-                          ),
-                        ),
-                      );
-                    },
-                    child: IndexedStack(
-                      index: switch (tab) {
-                        _MainTab.today || _MainTab.week => 0,
-                        _MainTab.study => 1,
-                        _MainTab.settings => 2,
-                      },
-                      sizing: StackFit.expand,
+                  child: ClipRect(
+                    child: Stack(
+                      fit: StackFit.expand,
                       children: [
-                        _limit(
-                          _scheduleTab == _MainTab.week || width >= 740
-                              ? 1160
-                              : 680,
-                          ScheduleScreen(
-                            now: widget.now,
-                            showToday: _scheduleTab == _MainTab.today,
-                            active: tab == _MainTab.today,
-                          ),
-                        ),
-                        if (tab == _MainTab.study)
-                          _limit(760, StudyScreen(now: widget.now))
-                        else
-                          const SizedBox.shrink(),
-                        if (_visited.contains(_MainTab.settings))
-                          _limit(680, const SettingsScreen())
-                        else
-                          const SizedBox.shrink(),
+                        for (final item in _MainTab.values)
+                          if (_visited.contains(item)) _panel(item, tab, width),
                       ],
                     ),
                   ),
@@ -184,6 +154,57 @@ class _MainShellState extends State<_MainShell>
               ],
             ),
             bottomNavigationBar: wide ? null : _bottomBar(context, tab),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _panel(_MainTab item, _MainTab tab, double width) {
+    final selected = item == tab;
+    final page = switch (item) {
+      _MainTab.today || _MainTab.week => _limit(
+        item == _MainTab.week || width >= 740 ? 1160 : 680,
+        ScheduleScreen(
+          now: widget.now,
+          showToday: item == _MainTab.today,
+          active: selected,
+        ),
+      ),
+      _MainTab.study => _limit(760, StudyScreen(now: widget.now)),
+      _MainTab.settings => _limit(680, const SettingsScreen()),
+    };
+    return AnimatedBuilder(
+      key: ValueKey(item),
+      animation: _pageMotion,
+      child: TickerMode(
+        enabled: selected,
+        child: RepaintBoundary(child: page),
+      ),
+      builder: (context, child) {
+        final moving = !_reduceMotion && _pageMotion.value < 1;
+        final visible = selected || (moving && item == _outgoing);
+        final t = _progress;
+        final offset = _motionDirection * (selected ? 1 - t : -t);
+        return Offstage(
+          offstage: !visible,
+          child: ExcludeFocus(
+            excluding: !selected,
+            child: IgnorePointer(
+              ignoring: !selected,
+              child: ExcludeSemantics(
+                excluding: !selected,
+                child: FractionalTranslation(
+                  translation: Offset(offset, 0),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(
+                      moving ? 88 * t * (1 - t) : 0,
+                    ),
+                    child: child,
+                  ),
+                ),
+              ),
+            ),
           ),
         );
       },
@@ -294,7 +315,7 @@ class _MainShellState extends State<_MainShell>
                         top: 7,
                         width: width,
                         height: 34,
-                        duration: const Duration(milliseconds: 260),
+                        duration: const Duration(milliseconds: 300),
                         curve: Curves.easeOutCubic,
                         child: indicator,
                       ),

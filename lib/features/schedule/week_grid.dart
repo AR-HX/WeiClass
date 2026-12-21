@@ -174,6 +174,11 @@ class _WeekGridState extends State<_WeekGrid> {
   void initState() {
     super.initState();
     _daysScroll.addListener(_follow);
+    _header.addListener(() {
+      if (_daysScroll.hasClients && _header.offset != _daysScroll.offset) {
+        _daysScroll.jumpTo(_header.offset);
+      }
+    });
   }
 
   void _follow() {
@@ -509,6 +514,7 @@ class _WeekGridState extends State<_WeekGrid> {
             child: SingleChildScrollView(
               key: const ValueKey('week-days'),
               controller: _daysScroll,
+              physics: const NeverScrollableScrollPhysics(),
               scrollDirection: Axis.horizontal,
               child: SizedBox(
                 width: starts.last,
@@ -559,7 +565,7 @@ class _WeekGridState extends State<_WeekGrid> {
                         key: const ValueKey('week-dates'),
                         controller: _header,
                         scrollDirection: Axis.horizontal,
-                        physics: const NeverScrollableScrollPhysics(),
+                        physics: const ClampingScrollPhysics(),
                         child: Row(
                           children: [for (var i = 0; i < count; i++) header(i)],
                         ),

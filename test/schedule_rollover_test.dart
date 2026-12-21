@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:newclass/core/models/course.dart';
 import 'package:newclass/core/models/schedule_data.dart';
-import 'package:newclass/core/schedule/sync_window.dart';
+
 import 'package:newclass/core/storage/settings_store.dart';
 import 'package:newclass/core/widgets/widget_data.dart';
 import 'package:newclass/data/schedule_service.dart';
@@ -85,20 +85,24 @@ void main() {
     expect(find.text('周日课程'), findsNothing);
   });
 
-  testWidgets(
-    'manual sync during maintenance shows a notice and keeps the local week',
-    (tester) async {
-      await pumpSchedule(tester, today: true);
-      await resumeOnMonday(tester);
-      await tester.tap(find.byTooltip('同步课表'));
-      await tester.pumpAndSettle();
-      expect(find.text(ScheduleWindow.message), findsOneWidget);
-      expect(find.text('周一课程'), findsOneWidget);
-      expect(find.text('周日课程'), findsNothing);
-      expect(find.byTooltip('同步课表'), findsOneWidget);
-      expect(find.text('同步失败，请稍后重试'), findsNothing);
-    },
-  );
+  testWidgets('guest sync returns to login and keeps the local week', (
+    tester,
+  ) async {
+    await pumpSchedule(tester, today: true);
+    await resumeOnMonday(tester);
+    final store = tester
+        .element(find.byType(ScheduleScreen))
+        .read<SettingsStore>();
+    store.setGuest(true);
+    expect(store.showHome, isTrue);
+    await tester.tap(find.byTooltip('同步课表'));
+    await tester.pumpAndSettle();
+    expect(store.showHome, isFalse);
+    expect(find.text('周一课程'), findsOneWidget);
+    expect(find.text('周日课程'), findsNothing);
+    expect(find.byTooltip('同步课表'), findsOneWidget);
+    expect(find.text('同步失败，请稍后重试'), findsNothing);
+  });
 
   testWidgets('the current week follows Monday on resume', (tester) async {
     await pumpSchedule(tester);

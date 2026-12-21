@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:newclass/app.dart';
+import 'package:newclass/features/schedule/schedule_screen.dart';
 import 'package:newclass/core/models/course.dart';
 import 'package:newclass/core/storage/settings_store.dart';
 import 'package:newclass/core/widgets/widget_data.dart';
@@ -137,6 +138,21 @@ void main() {
       await t.pumpAndSettle();
     }
 
+    await t.tap(find.byKey(const ValueKey('main-week')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 90));
+    expect(find.byType(ScheduleScreen), findsNWidgets(2));
+    final pages = find.byType(ScheduleScreen);
+    expect(t.getTopLeft(pages.first).dx, lessThan(0));
+    expect(t.getTopLeft(pages.last).dx, greaterThan(0));
+    final position = t.getTopLeft(pages.first).dx;
+    await t.tap(find.byKey(const ValueKey('main-today')));
+    await t.pump();
+    expect(t.getTopLeft(pages.first).dx, closeTo(position, 1));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('main-week')));
+    await t.pumpAndSettle();
+    expect(find.byType(ScheduleScreen), findsOneWidget);
     await open('学习');
     await open('校园地图');
     expect(find.byType(InteractiveViewer), findsOneWidget);
