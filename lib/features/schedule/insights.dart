@@ -10,7 +10,7 @@ import '../../core/schedule/schedule_changes.dart';
 import '../../core/schedule/schedule_statistics.dart';
 import '../../core/storage/settings_store.dart';
 import '../../core/ui/app_ui.dart';
-import '../calendar/campus_calendar.dart' show schoolTerm;
+import '../calendar/campus_calendar.dart' show schoolTerm, campusCalendar;
 import '../report/semester_report.dart';
 
 String _date(DateTime day) => '${day.year}年${day.month}月${day.day}日';
@@ -231,7 +231,12 @@ class _StatisticsPageState extends State<StatisticsPage> {
       : '已结束';
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: campusCalendar,
+    builder: (context, _) => _buildStatistics(context),
+  );
+
+  Widget _buildStatistics(BuildContext context) {
     final store = context.watch<SettingsStore>();
     final data = store.schedule;
     if (data == null) {

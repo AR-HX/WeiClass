@@ -15,7 +15,7 @@ import 'package:newclass/features/weather/weather_service.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'campus_calendar_test.dart' show feed;
+import 'campus_calendar_test.dart' show legacyFeed;
 import 'fakes.dart';
 import 'weather/campus_weather_test.dart' show responseData;
 
@@ -35,7 +35,7 @@ void main() {
     addTearDown(
       () => messenger.setMockMethodCallHandler(backgroundChannel, null),
     );
-    SharedPreferences.setMockInitialValues({'calendar.feed.v1': feed()});
+    SharedPreferences.setMockInitialValues({'calendar.feed.v1': legacyFeed()});
     prefs = await SharedPreferences.getInstance();
     settings = SettingsStore(prefs, FakeCredentialStore());
     await settings.load();
@@ -238,8 +238,8 @@ void main() {
     expect(first['state'], 'ready');
     expect(first['fish'], 1);
     expect(first['level'], 1);
-    expect(first['festivals'], isEmpty);
-    expect(first['vacations'], isEmpty);
+    expect(first['festivals']['2026-09-25'], CatFestival.moon.label);
+    expect(first['vacations'][0][0], '2027-01-18');
     final art = first['art'] as Map;
     expect(art.keys, unorderedEquals(widgetCatScenes.map((e) => e.name)));
     for (final png in art.values.cast<String>()) {
@@ -418,12 +418,12 @@ void main() {
         );
         final cat = await show(now);
         expect(cat.weather, weather);
-        expect(cat.festival, isNull);
+        expect(cat.festival, CatFestival.moon);
         expect(cat.scene, CatScene.reading);
       }
       expect((await show(now.add(const Duration(hours: 1)))).weather, isNull);
-      expect((await show(DateTime(2026, 10, 4))).festival, isNull);
-      expect((await show(DateTime(2027, 6, 9))).festival, isNull);
+      expect((await show(DateTime(2026, 10, 4))).festival, CatFestival.ribbon);
+      expect((await show(DateTime(2027, 6, 9))).festival, CatFestival.leaf);
       expect((await show(DateTime(2027, 1, 1))).festival, CatFestival.lantern);
       expect((await show(DateTime(2026, 9, 10))).festival, CatFestival.flower);
       await prefs.setString(WeatherService.cacheKey, 'unreadable');

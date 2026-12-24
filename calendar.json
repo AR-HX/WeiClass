@@ -1,0 +1,138 @@
+{
+  "version": 2,
+  "school": "WHVC",
+  "updated": "2026-12-24T11:48:00Z",
+  "calendars": [
+    {
+      "year": 2026,
+      "sourcePage": "https://www.whvc.edu.cn/2026/0828/c190a137149/page.htm",
+      "sourcePdf": "https://www.whvc.edu.cn/_upload/article/files/18/c7/a788feba4eda98786bcd0f7ab605/6fd1fe6d-d600-4bbf-8e04-38773108629b.pdf",
+      "sourceSha256": "46bb2c7c948390525c5fd82d73383e224f0896dbf8a75416270a36fdf91732c8",
+      "published": "2026-08-28",
+      "notes": [
+        "2027年元旦、清明、劳动、端午等节假日调休安排由学校另行通知；仅显示节日日期，不推定停课。",
+        "寒假自2027年1月18日开始，校历标注6周，2月27–28日返校；倒计时区间截至返校前一天。",
+        "暑假自2027年7月19日开始，校历标注6周，结束日期为按6周推算，返校安排以学校通知为准。"
+      ],
+      "terms": [
+        {
+          "start": "2026-08-31",
+          "end": "2027-01-17",
+          "weeks": 20
+        },
+        {
+          "start": "2027-03-01",
+          "end": "2027-07-18",
+          "weeks": 20
+        }
+      ],
+      "events": [
+        {
+          "kind": "registration",
+          "title": "学生返校",
+          "date": "2026-08-29",
+          "end": "2026-08-30"
+        },
+        {
+          "kind": "opening",
+          "title": "正式上课",
+          "date": "2026-08-31"
+        },
+        {
+          "kind": "registration",
+          "title": "新生报到",
+          "date": "2026-09-04"
+        },
+        {
+          "kind": "activity",
+          "title": "新生入学教育、专业教育、岗位认知和上课开始",
+          "date": "2026-09-07"
+        },
+        {
+          "kind": "makeup",
+          "title": "补10月6日（星期二）的课",
+          "date": "2026-09-20"
+        },
+        {
+          "kind": "holiday",
+          "title": "中秋节",
+          "date": "2026-09-25",
+          "end": "2026-09-27"
+        },
+        {
+          "kind": "holiday",
+          "title": "国庆节",
+          "date": "2026-10-01",
+          "end": "2026-10-07"
+        },
+        {
+          "kind": "activity",
+          "title": "军训",
+          "date": "2026-10-09",
+          "end": "2026-10-22"
+        },
+        {
+          "kind": "makeup",
+          "title": "补10月7日（星期三）的课",
+          "date": "2026-10-10"
+        },
+        {
+          "kind": "festival",
+          "title": "元旦",
+          "date": "2027-01-01"
+        },
+        {
+          "kind": "exam",
+          "title": "期末考试周",
+          "date": "2027-01-11",
+          "end": "2027-01-17"
+        },
+        {
+          "kind": "vacation",
+          "title": "寒假",
+          "date": "2027-01-18",
+          "end": "2027-02-26"
+        },
+        {
+          "kind": "registration",
+          "title": "学生返校",
+          "date": "2027-02-27",
+          "end": "2027-02-28"
+        },
+        {
+          "kind": "opening",
+          "title": "正式上课",
+          "date": "2027-03-01"
+        },
+        {
+          "kind": "festival",
+          "title": "清明节",
+          "date": "2027-04-05"
+        },
+        {
+          "kind": "festival",
+          "title": "劳动节",
+          "date": "2027-05-01"
+        },
+        {
+          "kind": "festival",
+          "title": "端午节",
+          "date": "2027-06-09"
+        },
+        {
+          "kind": "exam",
+          "title": "期末考试周",
+          "date": "2027-07-12",
+          "end": "2027-07-18"
+        },
+        {
+          "kind": "vacation",
+          "title": "暑假",
+          "date": "2027-07-19",
+          "end": "2027-08-29",
+          "endTentative": true
+        }
+      ]
+    }
+  ]
+}

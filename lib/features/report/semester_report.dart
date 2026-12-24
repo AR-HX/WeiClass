@@ -10,7 +10,7 @@ import 'package:provider/provider.dart';
 import '../../core/models/electricity_history.dart';
 import '../../core/models/schedule_data.dart';
 import '../../core/storage/settings_store.dart';
-import '../calendar/campus_calendar.dart' show schoolTerm;
+import '../calendar/campus_calendar.dart' show schoolTerm, campusCalendar;
 import '../schedule/schedule_export.dart' show saveScheduleExport;
 import '../tasks/task_model.dart';
 import '../tasks/task_store.dart';
@@ -146,7 +146,12 @@ class _ReportViewState extends State<_ReportView> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: campusCalendar,
+    builder: (context, _) => _buildReport(context),
+  );
+
+  Widget _buildReport(BuildContext context) {
     final schedule = widget.schedule;
     final official = schoolTerm(schedule.semester);
     final data = SemesterReportData(

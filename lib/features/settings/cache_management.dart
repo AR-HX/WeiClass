@@ -14,7 +14,7 @@ enum _Item {
   update('更新包', '仅清理超过 7 天的安装包和下载分段。'),
   temporary('临时文件', '仅清理超过 24 小时的回顾图片或诊断报告临时副本。'),
   weather('校园天气', '清除天气预报，下次刷新时重新获取。'),
-  calendar('校历缓存', '移除旧校历缓存，保留个人倒计时。');
+  calendar('校历缓存', '恢复核对过的威职内置校历，保留个人倒计时。');
 
   const _Item(this.title, this.note);
   final String title;

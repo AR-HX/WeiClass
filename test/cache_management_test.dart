@@ -42,7 +42,7 @@ void main() {
       ...personal,
       WeatherService.cacheKey: cache(monday),
       'campus_weather_v1.request': 42,
-      CalendarStore.cacheKey: feed().replaceFirst('2027-08-28', '2027-08-30'),
+      CalendarStore.cacheKey: feed().replaceFirst('2027-08-29', '2027-08-30'),
       'calendar.attempt.v1': 41,
       'calendar.success.v1': 41,
     }),
@@ -67,22 +67,25 @@ void main() {
     );
     addTearDown(calendar.dispose);
     await calendar.load();
-    expect(calendar.vacation(DateTime(2027, 8, 30)), isFalse);
+    expect(calendar.vacation(DateTime(2027, 8, 30)), isTrue);
     await calendar.clearCache();
     expect(calendar.vacation(DateTime(2027, 8, 30)), isFalse);
-    expect(calendar.term('2026-2027-1'), isNull);
+    expect(calendar.updated, isNull);
     expect(sent.last.any((e) => e['title'] == '答辩'), isTrue);
     await prefs.reload();
     expect({for (final key in prefs.getKeys()) key: prefs.get(key)}, personal);
   });
 
   test('不打断正在刷新的校历或天气', () async {
-    final response = Completer<void>();
-    final calendar = CalendarStore(publish: (_) => response.future);
+    final response = Completer<String>();
+    final calendar = CalendarStore(
+      download: () => response.future,
+      publish: (_) async {},
+    );
     addTearDown(calendar.dispose);
     final refresh = calendar.refresh(force: true);
     await expectLater(calendar.clearCache(), throwsStateError);
-    response.complete();
+    response.complete(feed(revision: 3));
     await refresh;
     final pending = Completer<http.Response>();
     final weather = WeatherService(
@@ -95,7 +98,7 @@ void main() {
     await updating;
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.containsKey(WeatherService.cacheKey), isTrue);
-    expect(prefs.containsKey(CalendarStore.cacheKey), isFalse);
+    expect(prefs.containsKey(CalendarStore.cacheKey), isTrue);
   });
 
   test('临时文件仅清已过期的指定副本，保留新文件、背景、附件、下载和其他目录', () async {

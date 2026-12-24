@@ -92,6 +92,8 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      await pump(monday);
+      expect(find.textContaining('元旦（调休待通知）'), findsOneWidget);
       await campusCalendar.save(
         replacement: CalendarEvent(EventKind.custom, '个人活动', monday),
       );

@@ -2,34 +2,86 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/widgets/planner_bridge.dart';
 import 'calendar_data.dart';
 
+const _feedUrl =
+    'https://raw.githubusercontent.com/AR-HX/WeiClass/whvc-calendar-data/calendar.json';
+
+Future<String> _download() async {
+  final client = http.Client();
+  try {
+    final request = http.Request('GET', Uri.parse(_feedUrl))
+      ..followRedirects = false;
+    final response = await client
+        .send(request)
+        .timeout(const Duration(seconds: 6));
+    if (response.statusCode != 200) throw const FormatException('无法下载威职校历');
+    final bytes = <int>[];
+    await for (final chunk in response.stream.timeout(
+      const Duration(seconds: 6),
+    )) {
+      if (bytes.length + chunk.length > 128 * 1024) {
+        throw const FormatException('校历过大');
+      }
+      bytes.addAll(chunk);
+    }
+    return utf8.decode(bytes);
+  } finally {
+    client.close();
+  }
+}
+
 class CalendarStore extends ChangeNotifier {
-  CalendarStore({this.publish = publishCountdowns, this.clock = DateTime.now});
-  static const cacheKey = 'calendar.feed.v1';
+  CalendarStore({
+    this.download = _download,
+    this.publish = publishCountdowns,
+    this.clock = DateTime.now,
+  });
+  static const cacheKey = 'calendar.whvc.feed.v2';
   static const customKey = 'calendar.custom.v1';
-  static const _attemptKey = 'calendar.attempt.v1';
-  static const _successKey = 'calendar.success.v1';
-  static const cacheKeys = [cacheKey, _attemptKey, _successKey];
+  static const _attemptKey = 'calendar.whvc.attempt.v2';
+  static const _successKey = 'calendar.whvc.success.v2';
+  static const legacyKeys = [
+    'calendar.feed.v1',
+    'calendar.attempt.v1',
+    'calendar.success.v1',
+  ];
+  static const cacheKeys = [cacheKey, _attemptKey, _successKey, ...legacyKeys];
+  final Future<String> Function() download;
   final Future<void> Function(List<Map<String, dynamic>>) publish;
   final DateTime Function() clock;
+  final years = {for (final year in builtInCalendar.years) year.year: year};
   List<CalendarEvent> _custom = [];
+  DateTime? updated;
+  bool failed = false;
   bool _loaded = false;
   Future<void>? _loading;
   Future<void>? _refreshing;
   Future<void>? _publication;
   Timer? _midnight;
 
-  // No verified WHVC calendar is available. Never substitute another school.
-  SchoolTerm? term(String semester) => null;
+  SchoolTerm? term(String semester) {
+    for (final entry in years.entries) {
+      final prefix = '${entry.key}-${entry.key + 1}';
+      if (semester == '$prefix-1') return entry.value.terms.first;
+      if (semester == '$prefix-2') return entry.value.terms.last;
+    }
+    return null;
+  }
 
-  bool vacation(DateTime day) => false;
+  bool vacation(DateTime day) => years.values
+      .expand((year) => year.events)
+      .any((event) => event.kind == EventKind.vacation && event.active(day));
 
   List<CalendarEvent> events(DateTime day, {bool includePast = false}) {
-    final result = [..._custom];
+    final result = [
+      for (final year in years.values) ...year.events,
+      ..._custom,
+    ];
     if (!includePast) {
       result.removeWhere((event) => daysBetween(day, event.end) < 0);
     }
@@ -41,6 +93,23 @@ class CalendarStore extends ChangeNotifier {
     return result;
   }
 
+  void _validateUpdate(CalendarFeed feed) {
+    // A bundled, checked baseline must not be replaced by an older feed.
+    final baseline = updated ?? builtInCalendar.updated;
+    if (feed.updated.isBefore(baseline) ||
+        feed.years.last.year < years.keys.last) {
+      throw const FormatException('威职校历版本回退');
+    }
+  }
+
+  void _apply(CalendarFeed feed) {
+    _validateUpdate(feed);
+    updated = feed.updated;
+    for (final year in feed.years) {
+      years[year.year] = year;
+    }
+  }
+
   Future<void> load() {
     if (_loaded) return Future.value();
     return _loading ??= _load().whenComplete(() => _loading = null);
@@ -48,13 +117,21 @@ class CalendarStore extends ChangeNotifier {
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    // Migration from v1.8.8: ignore the old feed even if removal fails.
-    // Only these three exact cache keys are removed; personal events stay.
-    for (final key in cacheKeys) {
+    // Old mixed-school feeds and retry timestamps are never read.
+    for (final key in legacyKeys) {
       try {
         if (prefs.containsKey(key)) await prefs.remove(key);
       } catch (_) {
-        // A storage failure must not prevent reading personal countdowns.
+        // A failed removal cannot make the legacy feed trusted.
+      }
+    }
+    final cached = prefs.getString(cacheKey);
+    if (cached != null) {
+      try {
+        _apply(CalendarFeed.decode(cached));
+      } catch (_) {
+        // A damaged feed must never prevent loading personal events.
+        failed = true;
       }
     }
     await _readCustom(prefs);
@@ -80,7 +157,7 @@ class CalendarStore extends ChangeNotifier {
         }
       }
     } catch (_) {
-      // A corrupt entry must not prevent the remaining personal items.
+      // Keep the school calendar available even with corrupt local settings.
     }
     await _changed();
   }
@@ -88,7 +165,7 @@ class CalendarStore extends ChangeNotifier {
   Future<void> _changed() async {
     notifyListeners();
     final items = events(clock()).map((event) => event.toItem()).toList();
-    // Preserve publication order when a refresh completes during an edit.
+    // Preserve publication order when a download completes during an edit.
     final previous = _publication;
     final next = _publication = () async {
       await previous;
@@ -135,7 +212,14 @@ class CalendarStore extends ChangeNotifier {
     for (final key in cacheKeys) {
       if (!await prefs.remove(key)) throw StateError('校历缓存清理失败');
     }
-    // Republish personal countdowns only, including after a cache clear.
+    years
+      ..clear()
+      ..addEntries(
+        builtInCalendar.years.map((year) => MapEntry(year.year, year)),
+      );
+    updated = null;
+    failed = false;
+    // Republish the built-in calendar together with personal countdowns.
     if (_loaded) {
       await _changed();
     } else {
@@ -149,9 +233,12 @@ class CalendarStore extends ChangeNotifier {
   Future<void> _refresh(bool force) async {
     final loaded = _loaded;
     await load();
-    if (loaded && !force) await _changed();
+    if (loaded) await _changed();
+    final prefs = await SharedPreferences.getInstance();
     final now = clock().toLocal();
     if (!force) {
+      // The app owns midnight updates. Opening a page or refreshing manually
+      // does not start a second clock or keep a disposed page alive.
       _midnight?.cancel();
       _midnight = Timer(
         DateTime(now.year, now.month, now.day + 1).difference(now),
@@ -160,9 +247,29 @@ class CalendarStore extends ChangeNotifier {
           await refresh();
         },
       );
+      final attempt = prefs.getInt(_attemptKey);
+      if (attempt != null &&
+          now.millisecondsSinceEpoch >= attempt &&
+          localDay(DateTime.fromMillisecondsSinceEpoch(attempt)) ==
+              localDay(now)) {
+        return; // One automatic check each local calendar day.
+      }
     }
-    // Manual refresh also rereads personal events locally, never a remote feed.
-    if (force && loaded) await reloadCustom();
+    try {
+      await prefs.setInt(_attemptKey, now.millisecondsSinceEpoch);
+      await prefs.remove(_successKey);
+      final raw = await download();
+      final feed = CalendarFeed.decode(raw);
+      _validateUpdate(feed);
+      if (!await prefs.setString(cacheKey, raw)) throw StateError('保存失败');
+      _apply(feed);
+      await prefs.setInt(_successKey, now.millisecondsSinceEpoch);
+      failed = false;
+      await _changed();
+    } catch (_) {
+      failed = true;
+      notifyListeners();
+    }
   }
 
   @override

@@ -124,7 +124,7 @@ class _WidgetSettingsPageState extends State<WidgetSettingsPage>
                     CampusWidget.power => '寝室剩余电量和最近一次变化',
                     CampusWidget.combined => '课表与电量，大号组件还显示天气和待办',
                     CampusWidget.tasks => '按截止时间排列的未完成任务',
-                    CampusWidget.countdown => '个人自定义倒计时',
+                    CampusWidget.countdown => '威职校历事件和个人倒计时',
                   }),
                 ),
               const Text('组件使用应用最近同步的数据，刷新时间由系统决定。天气来自 Open-Meteo，观测超过一天后隐藏。'),

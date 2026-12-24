@@ -173,7 +173,7 @@ object WidgetRenderer {
         if (ids(CampusWeatherWidgetProvider::class.java).isNotEmpty()) return@runCatching true
         val combined = ids(CombinedWidgetProvider::class.java)
         if (ids(CampusCatWidgetProvider::class.java).isNotEmpty() &&
-            CatWidget(HomeWidgetPlugin.getData(context).getString("campus_cat_v1", null)).ready) return@runCatching true
+            CatWidget(HomeWidgetPlugin.getData(context).getString("campus_cat_v2", null)).ready) return@runCatching true
         if (combined.isEmpty()) return@runCatching false
         val data = HomeWidgetPlugin.getData(context).all
         val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -222,7 +222,7 @@ object WidgetRenderer {
         minuteTimers = emptyList()
         val plannerRefresh = PlannerWidgets.update(context, manager, data, now,
             ids(TasksWidgetProvider::class.java), ids(CountdownWidgetProvider::class.java))
-        val cat = if (cats.isEmpty()) null else CatWidget(data["campus_cat_v1"] as? String)
+        val cat = if (cats.isEmpty()) null else CatWidget(data["campus_cat_v2"] as? String)
         val hasScheduleWidget = needsClock(schedules.size, combined.size) || nextIds.isNotEmpty() || weeks.isNotEmpty()
         val hasSchedule = hasScheduleWidget || cat?.ready == true
         if (!hasSchedule && powers.isEmpty() && skies.isEmpty() && cats.isEmpty()) {

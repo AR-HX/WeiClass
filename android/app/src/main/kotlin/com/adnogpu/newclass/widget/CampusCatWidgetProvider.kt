@@ -34,6 +34,14 @@ internal class CatWidget(raw: String?) {
             .filter { it > now.toLocalTime() }.minOrNull()
         if (next != null && next.toSecondOfDay() / 60 - minute <= 60) return "bag"
         if (now.hour >= 21 || now.hour < 6) return "night"
+        val today = now.toLocalDate().toString()
+        val vacations = data?.optJSONArray("vacations")
+        if (next == null && vacations != null) {
+            for (i in 0 until vacations.length()) {
+                val range = vacations.optJSONArray(i) ?: continue
+                if (today in range.optString(0)..range.optString(1)) return "vacation"
+            }
+        }
         return when (now.hour) {
             6, 7 -> "stretch"
             11, 12, 17, 18 -> "meal"
@@ -44,12 +52,13 @@ internal class CatWidget(raw: String?) {
 
     private fun festival(now: ZonedDateTime): String {
         val date = now.toLocalDate().toString()
-        return when (date.takeLast(5)) {
+        val fallback = when (date.takeLast(5)) {
             "01-01" -> "新年小灯笼"
             "09-10" -> "教师节小花"
             "05-01", "10-01" -> "节日蝴蝶结"
             else -> ""
         }
+        return data?.optJSONObject("festivals")?.optString(date, fallback) ?: fallback
     }
 
     fun render(context: Context, theme: WidgetTheme, height: Int, now: ZonedDateTime,

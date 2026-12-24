@@ -15,6 +15,8 @@ import '../../core/storage/settings_store.dart';
 import '../../core/widgets/ios_widgets.dart';
 import '../../core/widgets/widget_bridge.dart';
 import '../../core/widgets/widget_options.dart';
+import '../calendar/calendar_data.dart';
+import '../calendar/calendar_store.dart';
 import '../tasks/task_model.dart';
 import '../weather/weather_service.dart';
 import 'campus_cat.dart';
@@ -175,8 +177,44 @@ CatWeather? _weather(SharedPreferences prefs, DateTime now) {
   }
 }
 
-// Fixed-date decorations are independent of the unverified school calendar.
-CatFestival? _festival(DateTime now) {
+final _schoolYears = builtInCalendar.years;
+Iterable<CalendarEvent> _events(SharedPreferences prefs) {
+  Iterable<CalendarYear> years = _schoolYears;
+  try {
+    final feed = prefs.getString(CalendarStore.cacheKey);
+    if (feed != null) {
+      final parsed = CalendarFeed.decode(feed);
+      if (parsed.updated.isBefore(builtInCalendar.updated) ||
+          parsed.years.last.year < _schoolYears.last.year) {
+        throw const FormatException('校历版本回退');
+      }
+      final cached = parsed.years;
+      years = [
+        ...cached,
+        for (final year in _schoolYears)
+          if (!cached.any((item) => item.year == year.year)) year,
+      ];
+    }
+  } catch (_) {
+    // Keep using the bundled school dates.
+  }
+  return years.expand((year) => year.events);
+}
+
+CatFestival? _festival(Iterable<CalendarEvent> events, DateTime now) {
+  for (final event in events) {
+    if ((event.kind != EventKind.holiday && event.kind != EventKind.festival) ||
+        !event.active(now)) {
+      continue;
+    }
+    return switch (event.title) {
+      '元旦' || '春节' => CatFestival.lantern,
+      '中秋节' => CatFestival.moon,
+      '端午节' => CatFestival.leaf,
+      '清明节' => null,
+      _ => CatFestival.ribbon,
+    };
+  }
   return switch ((now.month, now.day)) {
     (1, 1) => CatFestival.lantern,
     (9, 10) => CatFestival.flower,
@@ -185,7 +223,7 @@ CatFestival? _festival(DateTime now) {
   };
 }
 
-const catWidgetKey = 'campus_cat_v1';
+const catWidgetKey = 'campus_cat_v2';
 
 // Deliberately omit the account key, reward ledger and personal calendar.
 Map<String, Object> catWidgetData(
@@ -194,6 +232,7 @@ Map<String, Object> catWidgetData(
 ) {
   if (profile == null) return {'state': 'unavailable'};
   if (!profile.enabled) return {'state': 'disabled'};
+  final events = _events(prefs).toList();
   return {
     'state': 'ready',
     'nickname': profile.nickname,
@@ -201,8 +240,19 @@ Map<String, Object> catWidgetData(
     'fish': profile.fish,
     'level': profile.level,
     'labels': {for (final scene in widgetCatScenes) scene.name: scene.label},
-    'vacations': const <List<String>>[],
-    'festivals': const <String, String>{},
+    'vacations': [
+      for (final event in events)
+        if (event.kind == EventKind.vacation)
+          [dateKey(event.date), dateKey(event.end)],
+    ],
+    'festivals': {
+      for (final event in events)
+        if (event.kind == EventKind.holiday || event.kind == EventKind.festival)
+          for (var i = 0; i < event.duration; i++)
+            dateKey(
+              DateTime(event.date.year, event.date.month, event.date.day + i),
+            ): _festival([event], event.date)?.label ?? '',
+    },
   };
 }
 
@@ -362,7 +412,10 @@ class _CatViewState extends State<_CatView> {
             }
             final now = entry?.now ?? widget.now ?? DateTime.now();
             final weather = profile.enabled ? _weather(store, now) : null;
-            final festival = _festival(now);
+            final events = profile.enabled
+                ? _events(store)
+                : const <CalendarEvent>[];
+            final festival = _festival(events, now);
             if (entry == null) {
               final data = settings.schedule;
               final start = settings.semesterStart;
@@ -373,7 +426,14 @@ class _CatViewState extends State<_CatView> {
                 key: ValueKey(owner),
                 owner: owner,
                 profile: profile,
-                scene: CatScene.forDay(now, agenda, vacation: false),
+                scene: CatScene.forDay(
+                  now,
+                  agenda,
+                  vacation: events.any(
+                    (event) =>
+                        event.kind == EventKind.vacation && event.active(now),
+                  ),
+                ),
                 weather: weather,
                 festival: festival,
               );

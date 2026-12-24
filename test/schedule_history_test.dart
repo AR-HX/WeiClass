@@ -195,7 +195,7 @@ void main() {
     );
     await tester.pumpWidget(page(const StatisticsPage()));
     await tester.pumpAndSettle();
-    expect(find.textContaining('学期日期为估算'), findsOneWidget);
+    expect(find.textContaining('学校校历'), findsOneWidget);
     await tester.scrollUntilVisible(find.textContaining('学期共 5 次'), 220);
     await tester.scrollUntilVisible(find.textContaining('自习活动'), 220);
     await tester.scrollUntilVisible(find.text('每周课次趋势'), 220);
