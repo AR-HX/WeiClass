@@ -257,6 +257,9 @@ class _DiagnosticsPageState extends State<DiagnosticsPage>
 
   Widget _widgets() {
     final counts = _system['widgets'];
+    final pin = _system['widgetPin'];
+    final registered = pin is Map ? pin['registered'] : null;
+    final supported = pin is Map ? pin['pinSupported'] : null;
     const labels = {
       'schedule': '今日课表',
       'electricity': '宿舍电量',
@@ -269,6 +272,12 @@ class _DiagnosticsPageState extends State<DiagnosticsPage>
       'cat': '校园橘猫',
     };
     return _section(Icons.widgets_outlined, '桌面组件', [
+      _row('系统已注册组件', registered is int ? '$registered / 9' : _unknown),
+      _row(
+        '桌面支持应用内添加',
+        supported is bool ? (supported ? '支持' : '不支持，请手动添加') : _unknown,
+      ),
+
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Wrap(

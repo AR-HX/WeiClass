@@ -12,6 +12,7 @@ import '../models/electricity_history.dart';
 import '../models/room_ref.dart';
 import '../schedule/schedule_archive.dart';
 import '../schedule/schedule_changes.dart';
+import '../schedule/schedule_change_alerts.dart';
 import '../schedule/schedule_conflicts.dart';
 import '../schedule/schedule_edits.dart';
 import '../schedule/schedule_preferences.dart';
@@ -112,7 +113,15 @@ class ScheduleReviewRequired implements Exception {
 }
 
 class SettingsStore extends ChangeNotifier {
-  SettingsStore(this._prefs, this._credentials, {this.widgets});
+  SettingsStore(
+    this._prefs,
+    this._credentials, {
+    this.widgets,
+    this.changeNotifier,
+  });
+
+  /// Injectable boundary for testing both foreground and background sync.
+  final Future<void> Function(int count)? changeNotifier;
 
   final WidgetPublisher? widgets;
   static const _historyKey = 'cache.power_history';
@@ -740,6 +749,13 @@ class SettingsStore extends ChangeNotifier {
     );
     if (switching) _loadArchives();
     await _persistTerm();
+    if (changes.isNotEmpty) {
+      try {
+        await (changeNotifier ?? ScheduleChangeAlerts.publish)(changes.length);
+      } catch (_) {
+        // Alerts are best effort. A successful sync and its history stay saved.
+      }
+    }
     final target = publisher ?? widgets;
     await target?.setError(schedule: true, failed: false);
     await target?.publishSchedule(

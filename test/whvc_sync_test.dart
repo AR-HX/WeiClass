@@ -19,9 +19,11 @@ void main() {
     'WHVC no room, throttle, background renewal, outage keeps cache',
     () async {
       SharedPreferences.setMockInitialValues({});
+      final alerts = <int>[];
       final store = SettingsStore(
         await SharedPreferences.getInstance(),
         FakeCredentialStore(),
+        changeNotifier: (count) async => alerts.add(count),
       );
       await store.load();
       expect(store.isConfigured, isFalse);
@@ -35,8 +37,9 @@ void main() {
             final path = req.url.pathSegments.last;
             if (path != 'login' &&
                 req.headers['token'] == 'old' &&
-                store.hasSchedule)
+                store.hasSchedule) {
               return http.Response('{"code":401}', 200);
+            }
             switch (path) {
               case 'login':
                 data = {'token': ++logins == 1 ? 'old' : 'new'};
@@ -79,6 +82,7 @@ void main() {
       expect(store.isConfigured, isTrue);
       expect(logins, 1);
       expect(store.schedule!.courses.single.room, 'A');
+      expect(alerts, isEmpty);
       expect(await service.maybeDailySilentSync(), false);
       await runBackgroundRefresh(
         store,
@@ -87,6 +91,7 @@ void main() {
       );
       expect(logins, 2);
       expect(store.schedule!.courses.single.room, 'B');
+      expect(alerts, [1]);
       down = true;
       await expectLater(
         service.signIn('other', 'wrong'),
@@ -101,6 +106,7 @@ void main() {
         false,
       );
       expect(store.schedule!.courses.single.room, 'B');
+      expect(alerts, [1]);
       store.dispose();
     },
   );

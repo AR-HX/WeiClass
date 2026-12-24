@@ -23,17 +23,7 @@ import java.util.concurrent.TimeUnit
 object BackgroundDiagnostics {
     private const val PERIODIC = "newclass.electricity.periodic"
     private val executor = Executors.newSingleThreadExecutor()
-    private val providers = mapOf(
-        "schedule" to "widget.TodayScheduleWidgetProvider",
-        "electricity" to "widget.ElectricityWidgetProvider",
-        "combined" to "widget.CombinedWidgetProvider",
-        "tasks" to "widget.TasksWidgetProvider",
-        "countdown" to "widget.CountdownWidgetProvider",
-        "nextClass" to "widget.NextClassWidgetProvider",
-        "weekSchedule" to "widget.WeekScheduleWidgetProvider",
-        "weather" to "widget.CampusWeatherWidgetProvider",
-        "cat" to "widget.CampusCatWidgetProvider",
-    )
+    private val providers = WidgetPinning.providers
 
     fun handle(activity: Activity, call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -72,9 +62,10 @@ object BackgroundDiagnostics {
                 es.antonborri.home_widget.HomeWidgetPlugin.getData(app)
                     .getLong("widget_schedule_rendered_at", 0L).takeIf { it > 0L }
             }.getOrNull(),
+            "widgetPin" to WidgetPinning.info(app),
             "widgets" to providers.mapValues { (_, provider) ->
                 runCatching {
-                    val component = ComponentName(app, "${app.packageName}.$provider")
+                    val component = ComponentName(app, provider)
                     AppWidgetManager.getInstance(app).getAppWidgetIds(component).size
                 }.getOrNull()
             },

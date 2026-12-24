@@ -67,8 +67,8 @@ class _WidgetSettingsPageState extends State<WidgetSettingsPage>
       SnackBar(
         content: Text(
           ok
-              ? '已请求添加${kind.title}，确认后可在上方单独设置'
-              : '长按桌面空白处，选择「小部件 → WeiClass → ${kind.title}」手动添加',
+              ? '桌面已接受添加${kind.title}的请求，请在系统弹窗确认'
+              : '桌面未接受请求。长按桌面空白处，选择「小部件/原子组件 → WeiClass → ${kind.title}」手动添加',
         ),
       ),
     );

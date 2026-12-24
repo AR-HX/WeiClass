@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:home_widget/home_widget.dart';
+import 'package:flutter/services.dart';
 
 import 'ios_widgets.dart';
 
@@ -33,11 +34,18 @@ Future<bool> requestWidgetPin({
   required String qualifiedProvider,
 }) async {
   if (!Platform.isAndroid) return false;
+  return requestAndroidWidgetPin(qualifiedProvider);
+}
+
+// The HomeWidget plugin's request method does not expose the launcher's
+// actual boolean result. Keep the native result instead of assuming success.
+Future<bool> requestAndroidWidgetPin(String qualifiedProvider) async {
   try {
-    final supported = await HomeWidget.isRequestPinWidgetSupported() ?? false;
-    if (!supported) return false;
-    await HomeWidget.requestPinWidget(qualifiedAndroidName: qualifiedProvider);
-    return true;
+    return await const MethodChannel('newclass/native').invokeMethod<bool>(
+          'requestWidgetPin',
+          {'provider': qualifiedProvider},
+        ) ??
+        false;
   } catch (_) {
     return false;
   }

@@ -59,6 +59,10 @@ class MainActivity : FlutterActivity() {
                     }
                     "updateCacheInfo", "updateStatus", "startUpdate", "cancelUpdate", "clearUpdate", "installApk", "openUpdateWebsite" ->
                         UpdateJobs.handle(this, call, result)
+                    "scheduleNotificationPermission" -> result.success(ScheduleChangeNotifications.permission(this, call.argument<Boolean>("automatic") == true))
+                    "scheduleNotificationStatus" -> result.success(ScheduleChangeNotifications.enabled(this))
+                    "testScheduleNotification" -> result.success(ScheduleChangeNotifications.test(this))
+                    "requestWidgetPin" -> result.success(WidgetPinning.request(this, call.argument<String>("provider")))
                     "appVersion" -> {
                         try {
                             val info = packageManager.getPackageInfo(packageName, 0)

@@ -27,6 +27,7 @@ class CampusApplication : Application(), CampusBridgePlugin.Host {
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "scheduleChangeAlert" -> result.success(ScheduleChangeNotifications.publish(this, call.argument<Int>("count") ?: 0))
             "weatherDemand" -> result.success(mapOf("widget" to WidgetRenderer.needsWeather(this)))
             else -> result.notImplemented()
         }

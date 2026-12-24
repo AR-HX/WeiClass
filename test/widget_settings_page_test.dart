@@ -7,6 +7,8 @@ import 'package:newclass/core/models/electricity_balance.dart';
 import 'package:newclass/core/models/electricity_history.dart';
 import 'package:newclass/core/models/room_ref.dart';
 import 'package:newclass/core/widgets/widget_data.dart';
+import 'package:newclass/core/widgets/widget_bridge_io.dart'
+    show requestAndroidWidgetPin;
 import 'package:newclass/core/widgets/widget_options.dart';
 import 'package:newclass/features/settings/widget_preferences.dart';
 import 'package:newclass/features/settings/widget_settings_page.dart';
@@ -50,6 +52,23 @@ void main() {
   tearDown(() {
     messenger.setMockMethodCallHandler(channel, null);
     messenger.setMockMethodCallHandler(native, null);
+  });
+
+  test('原生桌面组件请求只有系统接受才返回成功', () async {
+    bool accepted = false;
+    final provider = CampusWidget.countdown.qualified;
+    messenger.setMockMethodCallHandler(native, (call) async {
+      expect(call.method, 'requestWidgetPin');
+      expect(call.arguments, {'provider': provider});
+      return accepted;
+    });
+    expect(await requestAndroidWidgetPin(provider), isFalse);
+    accepted = true;
+    expect(await requestAndroidWidgetPin(provider), isTrue);
+    messenger.setMockMethodCallHandler(native, (_) async {
+      throw PlatformException(code: 'launcher_rejected');
+    });
+    expect(await requestAndroidWidgetPin(provider), isFalse);
   });
 
   test('registered providers and no unrecognized instances', () async {

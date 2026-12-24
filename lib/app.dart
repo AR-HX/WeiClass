@@ -11,6 +11,7 @@ import 'core/ui/app_ui.dart' show AppHaptics;
 import 'features/schedule/cat_profile.dart';
 
 import 'core/storage/settings_store.dart';
+import 'core/schedule/schedule_change_alerts.dart';
 import 'core/widgets/widget_bridge.dart';
 import 'core/widgets/widget_data.dart';
 import 'data/electricity_service.dart';
@@ -70,6 +71,10 @@ class _NewClassAppState extends State<NewClassApp> with WidgetsBindingObserver {
     if (_lastRevision == widget.store.revision) return;
     final changed = _lastRevision != null;
     _lastRevision = widget.store.revision;
+    if (widget.store.isConfigured &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      unawaited(ScheduleChangeAlerts.request(automatic: true));
+    }
     if (changed && widget.store.isConfigured) {
       _refreshScheduleSilently(reload: false);
     }

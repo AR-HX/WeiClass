@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_version.dart';
+import '../../core/schedule/schedule_change_alerts.dart';
 import '../../core/models/schedule_data.dart';
 import '../../core/ui/app_ui.dart';
 import '../../core/storage/settings_store.dart';
@@ -143,6 +144,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _SettingsPanel(
             title: '数据与诊断',
             children: [
+              if (!kIsWeb &&
+                  defaultTargetPlatform == TargetPlatform.android) ...[
+                _SettingsRow(
+                  icon: Icons.notifications_outlined,
+                  label: '调课通知',
+                  value: '授权与管理',
+                  onTap: () async {
+                    if (!await ScheduleChangeAlerts.request(automatic: false) &&
+                        context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('请在系统设置中允许 WeiClass 的通知权限'),
+                        ),
+                      );
+                    }
+                  },
+                ),
+                separator,
+                _SettingsRow(
+                  icon: Icons.notifications_active_outlined,
+                  label: '测试调课通知',
+                  value: '仅测试',
+                  onTap: () async {
+                    final sent = await ScheduleChangeAlerts.testNotification();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(sent ? '已发送测试通知，请查看通知栏' : '请先允许调课通知权限'),
+                        ),
+                      );
+                    }
+                  },
+                ),
+                separator,
+              ],
               _SettingsRow(
                 icon: Icons.cleaning_services_outlined,
                 label: '缓存管理',
@@ -362,7 +398,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (pinned) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('已请求添加；若没有弹窗，请允许「桌面快捷方式」权限后重试'),
+          content: const Text('桌面已接受请求；请在系统弹窗确认。没有弹窗时可长按桌面手动添加'),
           action: SnackBarAction(label: '设置', onPressed: _openAppSettings),
         ),
       );
@@ -391,14 +427,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: [
             const SectionLabel(text: '手动添加'),
             const SizedBox(height: 4),
-            Text('长按桌面空白处 → 添加小部件 → WeiClass → $name'),
+            Text('长按桌面空白处 → 添加小部件/原子组件 → WeiClass → $name'),
             const SizedBox(height: 16),
             Text(
-              '小米 / Redmi 权限设置',
+              '部分手机的桌面权限',
               style: Theme.of(sheetContext).textTheme.titleSmall,
             ),
             const SizedBox(height: 4),
-            const Text('在应用信息中打开「权限管理」→「特殊权限」，允许「桌面快捷方式」后重试。'),
+            const Text('如果系统提供「桌面快捷方式」等相关权限，可以允许后重试；不同桌面不一定支持应用内请求。'),
           ],
         ),
       ),

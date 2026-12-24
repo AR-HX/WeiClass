@@ -45,11 +45,17 @@ void main() {
   late SettingsStore store;
   late SharedPreferences prefs;
   late FakeCredentialStore credentials;
+  final alerts = <int>[];
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
     credentials = FakeCredentialStore()..account = 'demo-account';
-    store = SettingsStore(prefs, credentials);
+    alerts.clear();
+    store = SettingsStore(
+      prefs,
+      credentials,
+      changeNotifier: (count) async => alerts.add(count),
+    );
     await store.load();
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -69,10 +75,12 @@ void main() {
     );
     await store.saveSchedule(_term(2));
     expect(store.changeHistory, isEmpty);
+    expect(alerts, isEmpty);
     final worker = SettingsStore(
       prefs,
       credentials,
       widgets: WidgetPublisher(),
+      changeNotifier: (count) async => alerts.add(count),
     );
     await worker.load();
     final changed = _term(3, room: 'B202', extra: true);
@@ -87,6 +95,7 @@ void main() {
     );
     await store.reloadCaches();
     expect(credentials.cookies, isNull);
+    expect(alerts, [2]);
     final batch = store.changeHistory.single;
     expect(batch.fetchedAt, changed.fetchedAt);
     expect(batch.changes.first.before!.room, 'A101');
@@ -98,6 +107,31 @@ void main() {
     await worker.saveSchedule(_term(4, room: 'C303', extra: true));
     await store.reloadCaches();
     expect(store.changeHistory.first.changes.single.before!.room, 'B202');
+    expect(alerts, [2, 1]);
+  });
+
+  test('通知失败不影响课表保存，首同步与学期切换不误报', () async {
+    final attempted = <int>[];
+    final local = SettingsStore(
+      prefs,
+      credentials,
+      changeNotifier: (count) async {
+        attempted.add(count);
+        throw StateError('notification denied');
+      },
+    );
+    await local.load();
+    await local.saveSchedule(_term(1));
+    expect(attempted, isEmpty);
+    await local.saveSchedule(_term(2, room: 'B202'));
+    expect(attempted, [1]);
+    expect(local.originalSchedule!.courses.single.room, 'B202');
+    expect(local.changeHistory, hasLength(1));
+    await local.saveSchedule(_term(3, room: 'B202'));
+    expect(attempted, [1]);
+    await local.saveSchedule(_term(4, semester: '2026-2027-2'));
+    expect(attempted, [1]);
+    local.dispose();
   });
 
   test('账号与学期隔离、重新登录恢复所属历史，不跨账号对比', () async {
