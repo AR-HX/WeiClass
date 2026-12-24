@@ -124,7 +124,7 @@ class _WidgetSettingsPageState extends State<WidgetSettingsPage>
                     CampusWidget.power => '寝室剩余电量和最近一次变化',
                     CampusWidget.combined => '课表与电量，大号组件还显示天气和待办',
                     CampusWidget.tasks => '按截止时间排列的未完成任务',
-                    CampusWidget.countdown => '校历事件和自定义倒计时',
+                    CampusWidget.countdown => '个人自定义倒计时',
                   }),
                 ),
               const Text('组件使用应用最近同步的数据，刷新时间由系统决定。天气来自 Open-Meteo，观测超过一天后隐藏。'),
@@ -478,7 +478,7 @@ class _Preview extends StatelessWidget {
       CampusWidget.weather => '23°C · 多云\n今日 16~25°C · 降水 20%',
       CampusWidget.power => '38.62 度${options.trend ? '\n较上次 -1.25 度' : ''}',
       CampusWidget.tasks => '提交实验报告\n今天 18:00 截止',
-      CampusWidget.countdown => '寒假\n还有 21 天',
+      CampusWidget.countdown => '个人活动（示例）\n还有 21 天',
       CampusWidget.week => '周一　周二　周三　周四　周五　周六　周日\n数学　　　　英语　　　　物理',
       CampusWidget.nextClass => '高等数学 · 教学楼 302\n距上课 24:12',
       CampusWidget.schedule =>
@@ -537,7 +537,9 @@ class _Preview extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   if (kind == CampusWidget.cat && !text)
-                    const Center(child: CampusCat(CatScene.study, active: false)),
+                    const Center(
+                      child: CampusCat(CatScene.study, active: false),
+                    ),
                   Text(
                     sample,
                     style: TextStyle(

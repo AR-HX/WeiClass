@@ -67,25 +67,22 @@ void main() {
     );
     addTearDown(calendar.dispose);
     await calendar.load();
-    expect(calendar.vacation(DateTime(2027, 8, 30)), isTrue);
+    expect(calendar.vacation(DateTime(2027, 8, 30)), isFalse);
     await calendar.clearCache();
     expect(calendar.vacation(DateTime(2027, 8, 30)), isFalse);
-    expect(calendar.updated, isNull);
+    expect(calendar.term('2026-2027-1'), isNull);
     expect(sent.last.any((e) => e['title'] == '答辩'), isTrue);
     await prefs.reload();
     expect({for (final key in prefs.getKeys()) key: prefs.get(key)}, personal);
   });
 
   test('不打断正在刷新的校历或天气', () async {
-    final response = Completer<String>();
-    final calendar = CalendarStore(
-      download: () => response.future,
-      publish: (_) async {},
-    );
+    final response = Completer<void>();
+    final calendar = CalendarStore(publish: (_) => response.future);
     addTearDown(calendar.dispose);
     final refresh = calendar.refresh(force: true);
     await expectLater(calendar.clearCache(), throwsStateError);
-    response.complete(feed(day: 3));
+    response.complete();
     await refresh;
     final pending = Completer<http.Response>();
     final weather = WeatherService(
@@ -98,7 +95,7 @@ void main() {
     await updating;
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.containsKey(WeatherService.cacheKey), isTrue);
-    expect(prefs.containsKey(CalendarStore.cacheKey), isTrue);
+    expect(prefs.containsKey(CalendarStore.cacheKey), isFalse);
   });
 
   test('临时文件仅清已过期的指定副本，保留新文件、背景、附件、下载和其他目录', () async {

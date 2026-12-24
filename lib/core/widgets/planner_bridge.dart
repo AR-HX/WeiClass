@@ -24,7 +24,7 @@ Future<void> publishTasks(List<Map<String, dynamic>> items) =>
     _publish('planner_tasks', _tasks, items);
 
 Future<void> publishCountdowns(List<Map<String, dynamic>> items) =>
-    _publish('planner_countdowns', _countdown, items);
+    _publish('planner_countdowns_v2', _countdown, items);
 
 Future<void> _publish(
   String key,

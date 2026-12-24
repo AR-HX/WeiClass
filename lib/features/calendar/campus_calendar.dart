@@ -41,13 +41,6 @@ class CalendarCard extends StatelessWidget {
       final personal = events
           .where((e) => e.kind == EventKind.custom)
           .firstOrNull;
-      final school = events
-          .where((e) => e.kind != EventKind.custom)
-          .firstOrNull;
-      final vacation = events
-          .where((e) => e.kind == EventKind.vacation)
-          .firstOrNull;
-      final summary = <CalendarEvent>{?personal, ?school, ?vacation};
       return Card(
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
@@ -81,12 +74,16 @@ class CalendarCard extends StatelessWidget {
                     const Icon(Icons.chevron_right),
                   ],
                 ),
-                if (summary.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text(schoolCalendarNotice),
+                ),
+                if (personal == null)
                   const Padding(
                     padding: EdgeInsets.only(top: 8),
-                    child: Text('暂无后续校历，点此添加倒计时'),
+                    child: Text('暂无个人倒计时，点此添加'),
                   ),
-                for (final e in summary)
+                if (personal case final CalendarEvent e)
                   Padding(
                     padding: const EdgeInsets.only(top: 10),
                     child: Row(
@@ -145,7 +142,7 @@ class _CalendarPageState extends State<CalendarPage> {
     setState(() => _busy = true);
     try {
       await _calendar.refresh(force: true);
-      _notice(_calendar.failed ? '更新失败，继续使用本地校历' : '校历已更新');
+      _notice('个人倒计时已刷新');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -186,7 +183,7 @@ class _CalendarPageState extends State<CalendarPage> {
           icon: const Icon(Icons.widgets_outlined),
         ),
         IconButton(
-          tooltip: '更新校历',
+          tooltip: '刷新个人倒计时',
           onPressed: _busy ? null : _refresh,
           icon: _busy
               ? const SizedBox.square(
@@ -215,31 +212,6 @@ class _CalendarPageState extends State<CalendarPage> {
               .toList()
               .reversed;
           final theme = Theme.of(context);
-          final year = _calendar.years.values.lastWhere(
-            (year) => !today.isBefore(DateTime(year.year, 9)),
-            orElse: () => _calendar.years.values.first,
-          );
-          final term = year.terms
-              .where((t) => !today.isBefore(t.start) && !today.isAfter(t.end))
-              .firstOrNull;
-          final vacation = active
-              .where((e) => e.kind == EventKind.vacation && e.active(today))
-              .firstOrNull;
-          final opening = active
-              .where((e) => e.kind == EventKind.opening)
-              .firstOrNull;
-          final week = term == null
-              ? null
-              : daysBetween(term.start, today) ~/ 7 + 1;
-          final heading = term != null
-              ? '第 $week 周 · 共 ${term.weeks} 周'
-              : vacation?.label ?? '校历安排';
-          final progress = term != null
-              ? (daysBetween(term.start, today) + 1) /
-                    (daysBetween(term.start, term.end) + 1)
-              : vacation != null
-              ? (daysBetween(vacation.date, today) + 1) / vacation.duration
-              : null;
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
@@ -254,87 +226,37 @@ class _CalendarPageState extends State<CalendarPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          '${year.year}–${year.year + 1} 学年  ·  ${_weekend(now)}',
-                        ),
+                        Text(_weekend(now)),
                         const SizedBox(height: 8),
-                        Text(heading, style: theme.textTheme.headlineSmall),
-                        if (progress != null) ...[
-                          const SizedBox(height: 12),
-                          LinearProgressIndicator(
-                            value: progress,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ],
+                        Text('威职校历待核对', style: theme.textTheme.headlineSmall),
                         const SizedBox(height: 12),
-                        Text(
-                          opening == null
-                              ? '后续开学时间未公布'
-                              : '开学 · ${opening.label}  ${opening.status(today)}',
-                        ),
+                        const Text('暂不显示未经核实的校历日期，请以学校通知为准。'),
                       ],
                     ),
                   ),
                 ),
                 const SizedBox(height: 16),
-                for (final (label, kinds) in [
-                  ('我的倒计时', {EventKind.custom}),
-                  ('寒暑假', {EventKind.vacation}),
-                  ('节假日', {EventKind.holiday}),
-                  ('报到与上课', {EventKind.registration, EventKind.opening}),
-                  ('调休补课', {EventKind.makeup}),
-                ]) ...[
-                  SectionLabel(text: label),
-                  const SizedBox(height: 6),
-                  if (active.any((e) => kinds.contains(e.kind)))
-                    Card(
-                      margin: EdgeInsets.zero,
-                      child: Column(
-                        children: [
-                          for (final e in active.where(
-                            (e) => kinds.contains(e.kind),
-                          ))
-                            _tile(e, today),
-                        ],
-                      ),
-                    )
-                  else
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Text(
-                        kinds.contains(EventKind.custom)
-                            ? '可添加生日、社团活动等重要日期'
-                            : kinds.contains(EventKind.makeup)
-                            ? '校历未列出后续调休补课日期'
-                            : '暂无后续安排',
-                        style: theme.textTheme.bodyMedium,
-                      ),
+                const SectionLabel(text: '我的倒计时'),
+                const SizedBox(height: 6),
+                if (active.isNotEmpty)
+                  Card(
+                    margin: EdgeInsets.zero,
+                    child: Column(
+                      children: [for (final e in active) _tile(e, today)],
                     ),
-                  const SizedBox(height: 16),
-                ],
-                ExpansionTile(
-                  title: const Text('学期起止日期'),
-                  children: [
-                    for (final y in _calendar.years.values.toList().reversed)
-                      for (final (i, t) in y.terms.indexed)
-                        ListTile(
-                          title: Text(
-                            '${y.year}–${y.year + 1} 第${i == 0 ? '一' : '二'}学期 · ${t.weeks} 周',
-                          ),
-                          subtitle: Text(_range(t.start, t.end)),
-                        ),
-                  ],
-                ),
+                  )
+                else
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Text('可添加生日、社团活动等重要日期'),
+                  ),
+                const SizedBox(height: 16),
                 if (past.isNotEmpty)
                   ExpansionTile(
                     title: Text('已结束 (${past.length})'),
                     children: [for (final e in past) _tile(e, today)],
                   ),
                 const SizedBox(height: 16),
-                Text(
-                  '来源：南京理工大学泰州科技学院校历\n节假日和调休安排以学校党政办通知为准。\n${_calendar.failed ? '更新失败，使用' : ''}${_calendar.updated == null ? '内置校历' : '缓存校历 · 发布于 ${dateKey(_calendar.updated!)}'}',
-                  style: theme.textTheme.bodySmall,
-                ),
               ],
             ),
           );

@@ -15,8 +15,6 @@ import '../../core/storage/settings_store.dart';
 import '../../core/widgets/ios_widgets.dart';
 import '../../core/widgets/widget_bridge.dart';
 import '../../core/widgets/widget_options.dart';
-import '../calendar/calendar_data.dart';
-import '../calendar/calendar_store.dart';
 import '../tasks/task_model.dart';
 import '../weather/weather_service.dart';
 import 'campus_cat.dart';
@@ -177,35 +175,8 @@ CatWeather? _weather(SharedPreferences prefs, DateTime now) {
   }
 }
 
-final _schoolYear = CalendarYear.read(builtInYear);
-Iterable<CalendarEvent> _events(SharedPreferences prefs) {
-  Iterable<CalendarYear> years = [_schoolYear];
-  try {
-    final feed = prefs.getString(CalendarStore.cacheKey);
-    if (feed != null) {
-      final cached = CalendarFeed.decode(feed).years;
-      years = [
-        ...cached,
-        if (!cached.any((year) => year.year == _schoolYear.year)) _schoolYear,
-      ];
-    }
-  } catch (_) {
-    // Keep using the bundled school dates.
-  }
-  return years.expand((year) => year.events);
-}
-
-CatFestival? _festival(Iterable<CalendarEvent> events, DateTime now) {
-  for (final event in events) {
-    if (event.kind != EventKind.holiday || !event.active(now)) continue;
-    return switch (event.title) {
-      '元旦' || '春节' => CatFestival.lantern,
-      '中秋节' => CatFestival.moon,
-      '端午节' => CatFestival.leaf,
-      '清明节' => null,
-      _ => CatFestival.ribbon,
-    };
-  }
+// Fixed-date decorations are independent of the unverified school calendar.
+CatFestival? _festival(DateTime now) {
   return switch ((now.month, now.day)) {
     (1, 1) => CatFestival.lantern,
     (9, 10) => CatFestival.flower,
@@ -223,7 +194,6 @@ Map<String, Object> catWidgetData(
 ) {
   if (profile == null) return {'state': 'unavailable'};
   if (!profile.enabled) return {'state': 'disabled'};
-  final events = _events(prefs).toList();
   return {
     'state': 'ready',
     'nickname': profile.nickname,
@@ -231,19 +201,8 @@ Map<String, Object> catWidgetData(
     'fish': profile.fish,
     'level': profile.level,
     'labels': {for (final scene in widgetCatScenes) scene.name: scene.label},
-    'vacations': [
-      for (final event in events)
-        if (event.kind == EventKind.vacation)
-          [dateKey(event.date), dateKey(event.end)],
-    ],
-    'festivals': {
-      for (final event in events)
-        if (event.kind == EventKind.holiday)
-          for (var i = 0; i < event.duration; i++)
-            dateKey(
-              DateTime(event.date.year, event.date.month, event.date.day + i),
-            ): _festival([event], event.date)?.label ?? '',
-    },
+    'vacations': const <List<String>>[],
+    'festivals': const <String, String>{},
   };
 }
 
@@ -403,10 +362,7 @@ class _CatViewState extends State<_CatView> {
             }
             final now = entry?.now ?? widget.now ?? DateTime.now();
             final weather = profile.enabled ? _weather(store, now) : null;
-            final events = profile.enabled
-                ? _events(store)
-                : const <CalendarEvent>[];
-            final festival = _festival(events, now);
+            final festival = _festival(now);
             if (entry == null) {
               final data = settings.schedule;
               final start = settings.semesterStart;
@@ -417,14 +373,7 @@ class _CatViewState extends State<_CatView> {
                 key: ValueKey(owner),
                 owner: owner,
                 profile: profile,
-                scene: CatScene.forDay(
-                  now,
-                  agenda,
-                  vacation: events.any(
-                    (event) =>
-                        event.kind == EventKind.vacation && event.active(now),
-                  ),
-                ),
+                scene: CatScene.forDay(now, agenda, vacation: false),
                 weather: weather,
                 festival: festival,
               );

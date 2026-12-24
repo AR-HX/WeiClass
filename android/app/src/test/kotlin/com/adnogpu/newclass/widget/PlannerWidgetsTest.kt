@@ -18,6 +18,15 @@ class PlannerWidgetsTest {
         assertTrue(PlannerWidgets.rows("bad", false, now).isEmpty())
     }
 
+    @Test fun upgradeIgnoresOldMixedCountdownProjection() {
+        val legacy = """[{"title":"寒假","date":"2027-01-16"}]"""
+        val personal = """[{"title":"活动","date":"2027-01-05"}]"""
+        val old = mapOf("planner_countdowns" to legacy)
+        assertTrue(PlannerWidgets.rows(old, false, now).isEmpty())
+        val migrated = old + ("planner_countdowns_v2" to personal)
+        assertEquals(listOf("活动"), PlannerWidgets.rows(migrated, false, now).map { it.title })
+    }
+
     @Test fun taskMovesFromTomorrowToTodayAndThenOverdue() {
         val due = now.plusHours(8).toInstant().toEpochMilli()
         val data = """[{"title":"报告","due":$due},{"title":"旧作业","due":${due - 86400000}}]"""

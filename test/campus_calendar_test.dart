@@ -7,11 +7,53 @@ import 'package:newclass/features/calendar/calendar_store.dart';
 import 'package:newclass/features/calendar/campus_calendar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+const _legacyYear = {
+  'year': 2026,
+  'terms': [
+    {'start': '2026-09-07', 'end': '2027-01-15', 'weeks': 19},
+    {'start': '2027-02-22', 'end': '2027-06-25', 'weeks': 18},
+  ],
+  'events': [
+    {'kind': 'registration', 'title': '老生报到', 'date': '2026-09-06'},
+    {'kind': 'opening', 'title': '老生开始上课', 'date': '2026-09-07'},
+    {'kind': 'registration', 'title': '普本新生报到', 'date': '2026-09-14'},
+    {'kind': 'registration', 'title': '专转本新生报到', 'date': '2026-09-15'},
+    {'kind': 'opening', 'title': '专转本新生开始上课', 'date': '2026-09-16'},
+    {'kind': 'holiday', 'title': '中秋节', 'date': '2026-09-25'},
+    {
+      'kind': 'holiday',
+      'title': '国庆节',
+      'date': '2026-10-01',
+      'end': '2026-10-07',
+    },
+    {'kind': 'opening', 'title': '普本新生开始上课', 'date': '2026-10-08'},
+    {'kind': 'holiday', 'title': '元旦', 'date': '2027-01-01'},
+    {
+      'kind': 'vacation',
+      'title': '寒假',
+      'date': '2027-01-16',
+      'end': '2027-02-20',
+    },
+    {'kind': 'registration', 'title': '报到注册', 'date': '2027-02-21'},
+    {'kind': 'opening', 'title': '开始上课', 'date': '2027-02-22'},
+    {'kind': 'holiday', 'title': '清明节', 'date': '2027-04-05'},
+    {'kind': 'holiday', 'title': '劳动节', 'date': '2027-05-01'},
+    {'kind': 'holiday', 'title': '端午节', 'date': '2027-06-09'},
+    {
+      'kind': 'vacation',
+      'title': '暑假',
+      'date': '2027-06-26',
+      'end': '2027-08-28',
+      'tentative': true,
+    },
+  ],
+};
+
 String feed({int day = 1}) => jsonEncode({
   'version': 1,
   'updated': DateTime.utc(2026, 1, day).toIso8601String(),
-  'source': schoolSource,
-  'calendars': [builtInYear],
+  'source': 'https://www.nustti.edu.cn/56/list.htm',
+  'calendars': [_legacyYear],
 });
 
 void main() {
@@ -50,22 +92,14 @@ void main() {
     expect(sent.last.map((e) => e['title']), isNot(contains('新活动')));
   });
 
-  test('学期与寒暑假按本地日期包含首尾，节日不推定停课', () {
-    expect(schoolTerm('2026-2027-1'), (
-      start: DateTime(2026, 9, 7),
-      end: DateTime(2027, 1, 15),
-      weeks: 19,
-    ));
-    expect(schoolTerm('2026-2027-2')?.weeks, 18);
-    expect(schoolTerm('2026-2028-2'), isNull);
-    expect(schoolTerm('2027-2028-1'), isNull);
-    expect(isVacation(DateTime(2027, 1, 1)), isFalse);
-    expect(isVacation(DateTime(2027, 1, 15, 23, 59)), isFalse);
-    expect(isVacation(DateTime(2027, 1, 16).toUtc()), isTrue);
-    expect(isVacation(DateTime(2027, 2, 20, 23, 59)), isTrue);
-    expect(isVacation(DateTime(2027, 2, 21)), isFalse);
-    expect(isVacation(DateTime(2027, 8, 28)), isTrue);
-    expect(isVacation(DateTime(2027, 8, 29)), isFalse);
+  test('未核实的校历不显示学期和假期，日期运算仍按本地日期', () {
+    expect(schoolTerm('2026-2027-1'), isNull);
+    expect(schoolTerm('2026-2027-2'), isNull);
+    expect(isVacation(DateTime(2027, 1, 16).toUtc()), isFalse);
+    expect(isVacation(DateTime(2027, 8, 28)), isFalse);
+    final store = CalendarStore();
+    addTearDown(store.dispose);
+    expect(store.events(DateTime(2026, 12, 22), includePast: true), isEmpty);
     expect(
       daysBetween(DateTime(2026, 12, 14, 23, 59), DateTime(2027, 1, 16)),
       33,
@@ -73,90 +107,53 @@ void main() {
     expect(daysBetween(DateTime(2028, 2, 28), DateTime(2028, 3)), 2);
   });
 
-  test('校历投影只含当前与未来事件，区间进度和暂定标志准确', () {
-    final store = CalendarStore();
-    final now = DateTime(2027, 2, 1);
-    final events = store.events(now);
-    expect(events.first.title, '寒假');
-    expect(events.first.status(now), '第 17 天 / 共 36 天');
-    expect(events.last.toItem(), {
-      'title': '暑假',
-      'date': '2027-06-26',
-      'end': '2027-08-28',
-      'tentative': true,
+  test('升级时清理旧版校历缓存，刷新和重启均仅发布个人倒计时', () async {
+    final today = DateTime(2026, 12, 22);
+    final personal = CalendarEvent(
+      EventKind.custom,
+      '期末复习',
+      DateTime(2027, 1, 5),
+    );
+    final raw = jsonEncode([personal.toItem()]);
+    SharedPreferences.setMockInitialValues({
+      CalendarStore.cacheKey: feed(),
+      'calendar.attempt.v1': 41,
+      'calendar.success.v1': 41,
+      CalendarStore.customKey: raw,
+      'settings.password': 'keep',
+      'calendar.feed.v1.user': 'keep',
     });
-    expect(
-      events.firstWhere((event) => event.kind == EventKind.opening).status(now),
-      '还有 21 天',
-    );
-    expect(
-      store.events(DateTime(2027, 2, 22)).first.status(DateTime(2027, 2, 22)),
-      '今天',
-    );
-    expect(store.events(DateTime(2027, 9)), isEmpty);
-    expect(
-      store
-          .events(now, includePast: true)
-          .where((e) => e.kind == EventKind.makeup),
-      isEmpty,
-    );
-  });
-
-  test('无效日期、缺失假期与错误周数被拒绝', () {
-    for (final raw in [
-      feed().replaceFirst('2027-02-20', '2027-02-30'),
-      feed().replaceFirst('寒假', '暑假'),
-      feed().replaceFirst('"weeks":19', '"weeks":20'),
-      feed().replaceFirst('2027-02-20', '2027-02-22'),
-    ]) {
-      expect(() => CalendarFeed.decode(raw), throwsA(anything));
-    }
-  });
-
-  test('合并并发刷新，日内限频，损坏或回退更新均保留有效缓存', () async {
-    var attempts = 0;
-    var now = DateTime(2026, 12, 14);
-    final current = feed(day: 2).replaceFirst('2027-08-28', '2027-08-30');
-    var remote = current;
     final snapshots = <List<Map<String, dynamic>>>[];
-    final store = CalendarStore(
-      download: () async {
-        attempts++;
-        return remote;
-      },
-      clock: () => now,
-      publish: (items) async {
-        snapshots.add(items);
-      },
+    CalendarStore make() => CalendarStore(
+      clock: () => today,
+      publish: (items) async => snapshots.add(items),
     );
+    final store = make();
     addTearDown(store.dispose);
-    await Future.wait([store.refresh(), store.refresh()]);
-    await store.refresh();
-    expect(attempts, 1);
-    expect(snapshots.last.last['end'], '2027-08-30');
-    expect(store.vacation(DateTime(2027, 8, 30)), isTrue);
-    remote = 'not calendar';
-    now = DateTime(2026, 12, 20, 23, 59);
-    await store.refresh();
-    expect(attempts, 1);
-    now = DateTime(2026, 12, 21);
-    await store.refresh();
-    expect(store.failed, isTrue);
-    now = DateTime(2026, 12, 21, 23);
-    await store.refresh();
-    expect(attempts, 2);
-    now = DateTime(2026, 12, 22);
-    await store.refresh();
-    expect(attempts, 3);
-    remote = feed();
-    await store.refresh(force: true);
-    expect(attempts, 4);
-    expect(store.failed, isTrue);
+    await store.load();
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(CalendarStore.cacheKey), current);
-    final restored = CalendarStore(publish: (_) async {});
+    for (final key in CalendarStore.cacheKeys) {
+      expect(prefs.containsKey(key), isFalse);
+    }
+    expect(prefs.getString(CalendarStore.customKey), raw);
+    expect(prefs.getString('settings.password'), 'keep');
+    expect(prefs.getString('calendar.feed.v1.user'), 'keep');
+    expect(store.term('2026-2027-1'), isNull);
+    expect(store.vacation(DateTime(2027, 1, 16)), isFalse);
+    expect(store.events(today).single.title, '期末复习');
+    await store.refresh(force: true);
+    await store.clearCache();
+    final restored = make();
+    addTearDown(restored.dispose);
     await restored.load();
-    expect(restored.vacation(DateTime(2027, 8, 30)), isTrue);
+    expect(snapshots, isNotEmpty);
+    for (final snapshot in snapshots) {
+      expect(snapshot, [personal.toItem()]);
+    }
+    await expectLater(
+      store.save(replacement: CalendarEvent(EventKind.vacation, '寒假', today)),
+      throwsArgumentError,
+    );
   });
 
   test('本地自定义事件独立存储，编辑与删除均重新发布', () async {
@@ -189,29 +186,26 @@ void main() {
     await restored.save(original: original, replacement: moved);
     expect(latest.first, moved.toItem());
     await restored.save(original: moved);
-    expect(latest.first['title'], '元旦');
+    expect(latest, isEmpty);
   });
 
-  testWidgets('午夜自动移除过期事件并发布，未到刷新间隔不下载', (tester) async {
+  testWidgets('午夜自动移除过期个人事件并发布', (tester) async {
     var now = DateTime(2027, 1, 1, 23, 59, 59);
-    var count = 0;
-    var first = '';
+    var latest = <Map<String, dynamic>>[];
     final store = CalendarStore(
       clock: () => now,
-      download: () async {
-        count++;
-        return feed();
-      },
       publish: (items) async {
-        first = items.first['title'];
+        latest = items;
       },
     );
+    await store.save(
+      replacement: CalendarEvent(EventKind.custom, '活动', localDay(now)),
+    );
     await store.refresh();
-    expect(first, '元旦');
+    expect(latest.single['title'], '活动');
     now = DateTime(2027, 1, 2);
     await tester.pump(const Duration(seconds: 1));
-    expect(first, '寒假');
-    expect(count, 1);
+    expect(latest, isEmpty);
     store.dispose();
   });
 
@@ -224,9 +218,12 @@ void main() {
       ),
     );
     expect(find.text('距周末 5 天'), findsOneWidget);
-    expect(find.text('还有 33 天'), findsOneWidget);
+    expect(find.text(schoolCalendarNotice), findsOneWidget);
+    expect(find.text('寒假'), findsNothing);
     await tester.tap(find.text('校历倒计时'));
     await tester.pumpAndSettle();
+    expect(find.text('威职校历待核对'), findsOneWidget);
+    expect(find.text('寒假'), findsNothing);
     await tester.tap(find.text('添加倒计时'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('保存'));

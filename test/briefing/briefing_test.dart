@@ -6,6 +6,7 @@ import 'package:newclass/core/models/schedule_data.dart';
 import 'package:newclass/core/storage/settings_store.dart';
 import 'package:newclass/features/briefing/briefing.dart';
 import 'package:newclass/features/calendar/campus_calendar.dart';
+import 'package:newclass/features/calendar/calendar_data.dart';
 import 'package:newclass/features/tasks/task_model.dart';
 import 'package:newclass/features/tasks/task_store.dart';
 import 'package:newclass/features/weather/weather_service.dart';
@@ -46,7 +47,10 @@ void main() {
         tasks.session,
         TaskItem(title: '已完成作业', due: monday, completedAt: monday),
       );
-      store.balance = ElectricityBalance(degree: '-43.54000', fetchedAt: monday);
+      store.balance = ElectricityBalance(
+        degree: '-43.54000',
+        fetchedAt: monday,
+      );
       store.semesterStart = monday;
       store.schedule = ScheduleData(
         semester: '2026-2027-1',
@@ -88,6 +92,9 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      await campusCalendar.save(
+        replacement: CalendarEvent(EventKind.custom, '个人活动', monday),
+      );
       await pump(monday);
       expect(find.textContaining('08:30 数学 A101'), findsOneWidget);
       expect(find.textContaining('记得带伞'), findsOneWidget);
@@ -95,10 +102,8 @@ void main() {
       expect(find.textContaining('1 项已逾期'), findsOneWidget);
       expect(find.textContaining('提交实验报告'), findsNothing);
       expect(find.textContaining('已完成作业'), findsNothing);
-      expect(
-        find.textContaining(campusCalendar.events(monday).first.label),
-        findsOneWidget,
-      );
+      expect(find.textContaining('个人活动'), findsOneWidget);
+      expect(find.textContaining('寒假'), findsNothing);
       await tester.tap(find.text('查看明日'));
       await tester.pumpAndSettle();
       expect(find.textContaining('电量'), findsNothing);

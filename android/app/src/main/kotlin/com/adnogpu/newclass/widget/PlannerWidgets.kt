@@ -61,6 +61,11 @@ internal object PlannerWidgets {
         }.sortedBy { it.at }
     }
 
+    // v1 stored school and personal rows together, so it cannot be trusted
+    // on a package update before the Dart app has republished personal rows.
+    fun rows(data: Map<String, *>, tasks: Boolean, now: ZonedDateTime): List<PlannerRow> =
+        rows(data[if (tasks) "planner_tasks" else "planner_countdowns_v2"] as? String, tasks, now)
+
     fun update(
         context: Context, manager: AppWidgetManager, data: Map<String, *>, now: ZonedDateTime,
         taskIds: IntArray, dateIds: IntArray,
@@ -70,7 +75,7 @@ internal object PlannerWidgets {
         var refresh = now.toLocalDate().plusDays(1).atStartOfDay(now.zone).toInstant().toEpochMilli()
         for ((tasks, widgets) in listOf(true to taskIds, false to dateIds)) {
             if (widgets.isEmpty()) continue
-            val items = rows(data[if (tasks) "planner_tasks" else "planner_countdowns"] as? String, tasks, now)
+            val items = rows(data, tasks, now)
             if (tasks) items.firstOrNull { !it.late }?.let { refresh = minOf(refresh, it.at) }
             val title = if (tasks) "待办 · ${items.size}" else "倒计时"
             val target = Uri.parse(if (tasks) "newclass://tasks" else "newclass://calendar")
