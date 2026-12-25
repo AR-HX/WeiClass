@@ -12,6 +12,19 @@ export '../core/app_version.dart' show InstalledVersion;
 
 part 'ios_update_service.dart';
 
+// An owner-controlled public Gitee mirror. Never embed credentials.
+const defaultGiteeRepository = String.fromEnvironment(
+  'WEICLASS_GITEE_REPO',
+  defaultValue: 'ARHX/weiclass',
+);
+String validGiteeRepository(String? value) =>
+    value != null &&
+        RegExp(
+          r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$',
+        ).hasMatch(value)
+    ? value
+    : '';
+
 class UpdateException implements Exception {
   const UpdateException(this.message);
 
@@ -62,6 +75,7 @@ class UpdateInfo {
     required this.notes,
     this.publishedAt,
     this.history = const [],
+    this.giteeRepository = '',
   });
 
   final String versionName;
@@ -72,6 +86,7 @@ class UpdateInfo {
   final String notes;
   final DateTime? publishedAt;
   final List<ReleaseHistoryEntry> history;
+  final String giteeRepository;
 
   double get sizeMb => size <= 0 ? 0 : size / (1024 * 1024);
 
@@ -87,6 +102,7 @@ class UpdateInfo {
     'sha256': sha256,
     'size': size,
     'notes': notes,
+    if (giteeRepository.isNotEmpty) 'giteeRepository': giteeRepository,
     'publishedAt': publishedAt?.toIso8601String(),
     'history': [
       for (final e in history) {'versionName': e.versionName, 'notes': e.notes},
@@ -168,6 +184,11 @@ class UpdateInfo {
       notes: '${json['notes'] ?? ''}'.trim(),
       publishedAt: DateTime.tryParse('${json['publishedAt'] ?? ''}'),
       history: history,
+      giteeRepository: validGiteeRepository(
+        json['giteeRepository'] is String
+            ? json['giteeRepository'] as String
+            : null,
+      ),
     );
   }
 
@@ -204,6 +225,7 @@ class UpdateInfo {
       notes: combined,
       publishedAt: publishedAt,
       history: _allEntries,
+      giteeRepository: giteeRepository,
     );
   }
 }
@@ -213,6 +235,7 @@ class UpdateService {
     http.Client? client,
     this.timeout = const Duration(seconds: 8),
     Future<bool> Function(Uint8List, Uint8List)? verifyManifest,
+    this.giteeRepository = defaultGiteeRepository,
   }) : _client = client ?? http.Client(),
        _verifyManifest = verifyManifest ?? _nativeVerify;
 
@@ -220,6 +243,7 @@ class UpdateService {
   static const _maxMetadata = 1024 * 1024;
   final http.Client _client;
   final Duration timeout;
+  final String giteeRepository;
   final Future<bool> Function(Uint8List, Uint8List) _verifyManifest;
 
   static Future<bool> _nativeVerify(
@@ -234,7 +258,10 @@ class UpdateService {
 
   Future<String> _read(Uri url, Future<void> abort) async {
     final uri = url.replace(
-      queryParameters: {'_t': '${DateTime.now().millisecondsSinceEpoch}'},
+      queryParameters: {
+        ...url.queryParameters,
+        '_t': '${DateTime.now().millisecondsSinceEpoch}',
+      },
     );
     final request = http.AbortableRequest('GET', uri, abortTrigger: abort)
       ..followRedirects = false
@@ -264,7 +291,16 @@ class UpdateService {
     if (AppVersion.isIOS) throw const UpdateException('iOS 不支持 Android 更新');
     const path = '/AR-HX/WeiClass/whvc-update-data/signed-version.json';
     final direct = Uri.https('raw.githubusercontent.com', path);
+    final mirrors = {
+      validGiteeRepository(giteeRepository),
+      validGiteeRepository(cached?.giteeRepository),
+    }..remove('');
     final candidates = [
+      for (final repo in mirrors)
+        Uri.https(
+          'gitee.com',
+          '/api/v5/repos/$repo/contents/signed-version.json',
+        ),
       direct,
       Uri.https(
         'cdn.jsdelivr.net',
@@ -282,7 +318,19 @@ class UpdateService {
       final abort = Completer<void>();
       try {
         final text = await _read(uri, abort.future).timeout(timeout);
-        final envelope = jsonDecode(text) as Map<String, dynamic>;
+        var envelope = jsonDecode(text) as Map<String, dynamic>;
+        if (uri.host == 'gitee.com') {
+          if (envelope['encoding'] != 'base64' || envelope['type'] != 'file') {
+            return null;
+          }
+          final content = (envelope['content'] as String).replaceAll(
+            RegExp(r'\s'),
+            '',
+          );
+          envelope = jsonDecode(
+            utf8.decode(base64Decode(content)),
+          ) as Map<String, dynamic>;
+        }
         final payload = base64Decode(envelope['payload'] as String);
         final signature = base64Decode(envelope['signature'] as String);
         if (payload.length > 700000 ||
@@ -314,7 +362,14 @@ class UpdateService {
     if (valid.isEmpty) {
       throw const UpdateException('所有更新线路暂时不可用，请稍后重试');
     }
-    valid.sort((a, b) => b.versionCode.compareTo(a.versionCode));
+    valid.sort((a, b) {
+      final code = b.versionCode.compareTo(a.versionCode);
+      return code != 0
+          ? code
+          : (b.giteeRepository.isNotEmpty ? 1 : 0).compareTo(
+              a.giteeRepository.isNotEmpty ? 1 : 0,
+            );
+    });
     return valid.first;
   }
 

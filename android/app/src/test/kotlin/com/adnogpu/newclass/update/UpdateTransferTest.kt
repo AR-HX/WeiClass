@@ -163,6 +163,16 @@ class UpdateTransferTest {
         assertEquals(6, requests.size)
     }
 
+    @Test fun giteeRedirectsStayWithinKnownAssetPaths() {
+        val mirror = spec.copy(route = "", giteeRepository = "owner/weiclass")
+        assertEquals("gitee.com", mirror.hosts.first())
+        assertEquals("https://gitee.com/owner/weiclass/releases/download/v1.5.0/WeiClass-1.5.0.apk", mirror.giteeAsset.toString())
+        assertEquals(true, safeUpdateRedirect(mirror.asset, URL("https://gitee.com/owner/weiclass/attach_files/123/download/WeiClass-1.5.0.apk"), mirror.giteeAsset))
+        assertEquals(true, safeUpdateRedirect(mirror.asset, URL("https://foruda.gitee.com/attach_file/123/WeiClass-1.5.0.apk?token=abc"), mirror.giteeAsset))
+        assertFalse(safeUpdateRedirect(mirror.asset, URL("https://gitee.com/other/weiclass/attach_files/123/download/WeiClass-1.5.0.apk"), mirror.giteeAsset))
+        assertFalse(safeUpdateRedirect(mirror.asset, URL("https://foruda.gitee.com/attach_file/123/evil.apk"), mirror.giteeAsset))
+    }
+
     @Test fun mirrorFallbackWhenDirectUnavailable() {
         val task = transfer(spec.copy(route = "")) {
             if (it.host == "v4.gh-proxy.org") Reply(it, 503, byteArrayOf())

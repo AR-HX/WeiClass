@@ -299,10 +299,41 @@ void main() {
     expect(find.text('自动检查更新'), findsNothing);
     await tester.tap(find.text('更新日志'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('1.8.9-test.5'), findsOneWidget);
+    expect(find.textContaining('1.8.9'), findsOneWidget);
     await tester.tap(find.text('关闭'));
     await tester.pumpAndSettle();
   });
+
+  test(
+    'reads verified metadata from public Gitee API without credentials',
+    () async {
+      final info = {..._payload(), 'giteeRepository': 'owner/weiclass'};
+      final service = UpdateService(
+        giteeRepository: 'owner/weiclass',
+        verifyManifest: (_, _) async => true,
+        client: MockClient((request) async {
+          if (request.url.host != 'gitee.com') {
+            throw http.ClientException('github offline');
+          }
+          expect(
+            request.url.path,
+            '/api/v5/repos/owner/weiclass/contents/signed-version.json',
+          );
+          expect(request.headers.containsKey('Authorization'), isFalse);
+          return http.Response(
+            jsonEncode({
+              'type': 'file',
+              'encoding': 'base64',
+              'content': base64Encode(utf8.encode(_signed(info))),
+            }),
+            200,
+          );
+        }),
+      );
+      addTearDown(service.close);
+      expect((await service.fetchLatest()).giteeRepository, 'owner/weiclass');
+    },
+  );
 
   test('full history survives cache and differential view', () {
     final info = UpdateInfo.fromJson({

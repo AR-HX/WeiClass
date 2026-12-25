@@ -2,11 +2,11 @@
 
 # WeiClass
 
-威海职业学院学生使用的非官方 Android 课表应用。通过学校移动教务账号读取个人课程，提供周课表、今日日程和桌面小组件。
+威海职业学院学生使用的非官方 Android 课表应用。通过学校移动教务账号读取个人课程，提供周课表、今日日程、官方校历与调课提醒。
 
 **项目来源**　基于 [adnogpu/newclass](https://github.com/adnogpu/newclass) 的 [cba04e8](https://github.com/adnogpu/newclass/tree/cba04e81e439d00d5c24e6d882e4947b6c14ea2e) 修改。原作者 adnogpu，保留原项目的 [MIT 许可证](LICENSE) 和版权声明。感谢原作者提供界面、课表管理和小组件等功能。本项目独立维护，与学校及上游作者无官方隶属关系。
 
-[下载最新 APK](https://github.com/AR-HX/WeiClass/releases/latest) · [全部版本](https://github.com/AR-HX/WeiClass/releases) · [更新记录](CHANGELOG.md)
+[下载最新 APK](https://github.com/AR-HX/WeiClass/releases/latest) · [Gitee 国内镜像](https://gitee.com/ARHX/weiclass/releases) · [全部版本](https://github.com/AR-HX/WeiClass/releases) · [更新记录](CHANGELOG.md)
 
 ## 使用
 
@@ -18,7 +18,7 @@
 
 ## 适配范围
 
-保留原版主要界面，修改学校登录、课表解析和同步逻辑。天气固定为威海环翠区，校园地图位于学习页。校历使用威海职业学院官网公布的2026–2027学年校历，经对照 PDF 核验后内置并通过本仓库的 whvc-calendar-data 分支同步；未公布的调休不推定停课。请通过本仓库 Releases 更新，避免安装上游应用。各版本都已换用海浪书页图标，历史版本保留当时的功能与问题。安装包使用同一台构建机的本地调试证书签名，适合测试，未上传私钥。尚未完成所有账号和机型的实机验证。
+保留原版主要界面，修改学校登录、课表解析和同步逻辑。天气固定为威海环翠区，校园地图位于学习页。校历使用威海职业学院官网公布的2026–2027学年校历，经对照 PDF 核验后内置并通过本仓库的 whvc-calendar-data 分支同步；未公布的调休不推定停课。应用启动时自动检查更新，支持直接下载、校验签名及覆盖安装；旧桌面组件暂时下线，后续单独适配厂商原生组件。请通过 WeiClass 发布源更新，避免安装上游应用。各版本都已换用海浪书页图标，历史版本保留当时的功能与问题。安装包使用同一台构建机的本地调试证书签名，以保证现有用户能覆盖升级，私钥未上传。尚未完成所有账号和机型的实机验证。
 
 ## 版本管理
 

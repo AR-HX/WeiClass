@@ -39,7 +39,7 @@ internal object UpdateJobs {
         val sha = getString("sha256", null) ?: return null
         return runCatching {
             UpdatePackage(getLong("versionCode", 0), getString("versionName", null).orEmpty(),
-                getLong("size", 0), sha, getString("route", null).orEmpty()).also {
+                getLong("size", 0), sha, getString("route", null).orEmpty(), getString("giteeRepository", null).orEmpty()).also {
                     require(getString("apk", null) == it.apk)
                 }
         }.getOrNull()
@@ -78,7 +78,7 @@ internal object UpdateJobs {
         check(!store.active()) { "已有下载任务，请先取消" }
         val spec = UpdatePackage(call.argument<Number>("versionCode")!!.toLong(),
             call.argument<String>("versionName")!!, call.argument<Number>("size")!!.toLong(),
-            call.argument<String>("sha256")!!, "")
+            call.argument<String>("sha256")!!, "", call.argument<String>("giteeRepository").orEmpty())
         require(call.argument<String>("apk") == spec.apk)
         check(spec.code > installed(context).code) { "此版本无需安装" }
         val request = OneTimeWorkRequest.Builder(UpdateWorker::class.java)
@@ -87,7 +87,7 @@ internal object UpdateJobs {
         clear(context, spec.key)
         check(store.edit().putLong("versionCode", spec.code).putString("versionName", spec.name)
             .putLong("size", spec.size).putString("sha256", spec.sha).putString("apk", spec.apk)
-            .putString("route", spec.route).putString("id", request.id.toString())
+            .putString("route", spec.route).putString("giteeRepository", spec.giteeRepository).putString("id", request.id.toString())
             .putLong("updated", System.currentTimeMillis()).putString("state", "queued").commit())
         WorkManager.getInstance(context).enqueueUniqueWork(JOB, ExistingWorkPolicy.REPLACE, request).result.get()
     }

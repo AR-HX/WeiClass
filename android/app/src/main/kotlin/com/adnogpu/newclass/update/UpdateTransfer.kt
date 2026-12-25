@@ -9,17 +9,20 @@ import java.security.MessageDigest
 
 internal data class UpdatePackage(
     val code: Long, val name: String, val size: Long, val sha: String, val route: String,
+    val giteeRepository: String = "",
 ) {
     init {
         require(code in 1..Int.MAX_VALUE && name.length <= 100 && name.matches(Regex("[0-9]+[.][0-9]+[.][0-9]+")))
         require(size in 4..1073741824L && sha.matches(Regex("[0-9a-f]{64}")))
         require(route.isEmpty() || route == "github.com")
+        require(giteeRepository.isEmpty() || giteeRepository.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}")))
     }
 
-    val hosts get() = if (route == "github.com") listOf("github.com") else listOf("v4.gh-proxy.org", "gh-proxy.org", "github.com", "v6.gh-proxy.org", "cdn.gh-proxy.org")
+    val hosts get() = if (route == "github.com") listOf("github.com") else buildList { if (giteeRepository.isNotEmpty()) add("gitee.com"); addAll(listOf("v4.gh-proxy.org", "gh-proxy.org", "github.com", "v6.gh-proxy.org", "cdn.gh-proxy.org")) }
     val apk get() = "WeiClass-$name.apk"
     val asset get() = URL("https://github.com/AR-HX/WeiClass/releases/download/v$name/$apk")
-    fun assetFor(host: String) = if (host == "github.com") asset else URL("https://$host/$asset")
+    val giteeAsset get() = giteeRepository.takeIf { it.isNotEmpty() }?.let { URL("https://gitee.com/$it/releases/download/v$name/$apk") }
+    fun assetFor(host: String) = when (host) { "github.com" -> asset; "gitee.com" -> requireNotNull(giteeAsset); else -> URL("https://$host/$asset") }
     val key get() = "$code-$size-$sha"
 
 
@@ -27,11 +30,16 @@ internal data class UpdatePackage(
 
 /** GitHub releases redirect to signed asset URLs. Never follow HTTP, userinfo,
  * arbitrary hosts, or a different GitHub repository/tag/asset path. */
-internal fun safeUpdateRedirect(original: URL, candidate: URL): Boolean =
+internal fun safeUpdateRedirect(original: URL, candidate: URL, giteeAsset: URL? = null): Boolean =
     candidate.protocol.equals("https", ignoreCase = true) &&
         (candidate.port == -1 || candidate.port == 443) &&
         candidate.userInfo == null && candidate.ref == null &&
         when (candidate.host.lowercase()) {
+            "gitee.com" -> giteeAsset != null && (candidate.path == giteeAsset.path ||
+                candidate.path.matches(Regex(Regex.escape(giteeAsset.path.substringBefore("/releases/download/")) +
+                    "/attach_files/[0-9]+/download/" + Regex.escape(giteeAsset.path.substringAfterLast('/')))))
+            "foruda.gitee.com" -> giteeAsset != null &&
+                candidate.path.matches(Regex("/attach_file/[0-9]+/" + Regex.escape(giteeAsset.path.substringAfterLast('/'))))
             "github.com" -> candidate.path == original.path
             "v4.gh-proxy.org", "gh-proxy.org", "v6.gh-proxy.org", "cdn.gh-proxy.org" ->
                 candidate.path == "/$original"
@@ -157,7 +165,7 @@ internal class UpdateTransfer(
         var next = spec.assetFor(host)
         repeat(6) {
             check()
-            if (!safeUpdateRedirect(spec.asset, next)) throw IOException("更新地址不受信任")
+            if (!safeUpdateRedirect(spec.asset, next, spec.giteeAsset)) throw IOException("更新地址不受信任")
             val http = connect(next)
             connection = http
             try {

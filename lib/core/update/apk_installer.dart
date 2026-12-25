@@ -84,7 +84,12 @@ abstract final class ApkInstaller {
         'sha256': info.sha256,
         'size': info.size,
         'apk': info.apk,
-        'route': '', // Android only downloads from first-party GitHub.
+        'route': '', // Automatic trusted endpoint fallback.
+        'giteeRepository': validGiteeRepository(
+          info.giteeRepository.isNotEmpty
+              ? info.giteeRepository
+              : defaultGiteeRepository,
+        ),
       });
   static Future<void> cancel(UpdateInfo info) =>
       _invoke('cancelUpdate', {'sha256': info.sha256});
