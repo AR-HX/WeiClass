@@ -289,7 +289,7 @@ class UpdateService {
     UpdateInfo? cached,
   }) async {
     if (AppVersion.isIOS) throw const UpdateException('iOS 不支持 Android 更新');
-    const path = '/AR-HX/WeiClass/whvc-update-data/signed-version.json';
+    const path = '/AR-HX/WeiClass/main/signed-version.json';
     final direct = Uri.https('raw.githubusercontent.com', path);
     final mirrors = {
       validGiteeRepository(giteeRepository),

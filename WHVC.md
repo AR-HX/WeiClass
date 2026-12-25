@@ -28,7 +28,8 @@ flutter test test/whvc_ui_test.dart test/whvc_test.dart test/whvc_sync_test.dart
 
 ## 免费 GitHub 自动更新
 
-- Android 通过本仓库 `whvc-update-data` 分支根目录的 `version.json` 检查稳定版；每天前台检查一次，也可以在设置手动检查。未安装最新构建时弹出版本与更新日志，用户点击下载并经 Android 系统确认安装。
+- Android 从 main 读取 signed-version.json，同时保留 whvc-update-data 的 CDN 线路和 Gitee 镜像。启动或回到前台时检查更新，也可在设置中手动检查。
+- 发布时先核验 GitHub Release 安装包，再将 version.json 和 signed-version.json 一并提交到 main。将该提交同时推送到 main 和 whvc-update-data（git push --atomic origin main main:whvc-update-data），并同步 Gitee 镜像。旧版依赖原分支和文件路径，请勿删除。
 - 每次发布同签名、同 applicationId 的稳定版 APK，确保 versionCode 递增，并命名 `WeiClass-版本号.apk`（例如 WeiClass-1.8.9.apk），上传到对应 `v版本号` GitHub Release，之后更新独立数据分支。记录真实 versionName、versionCode、文件名、精确字节数、SHA-256、发布时间及更新内容。
 - 先上传并验证 APK，再发布 version.json；不将开发测试包当稳定版，以免误提醒用户。下载仅允许 GitHub 官方 HTTPS 地址和有界官方资产重定向，保留文件大小、SHA-256、APK 包名、签名及版本校验。网络不通时提供 GitHub Releases 手动下载入口。
 - 不需要购买域名、服务器或开通其他服务。Android 更新需要用户允许此来源安装并在系统安装器确认，不静默安装。iOS 更新不在本次范围内。

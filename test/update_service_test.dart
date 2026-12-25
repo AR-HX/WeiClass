@@ -162,6 +162,7 @@ void main() {
       verifyManifest: (payload, signature) async => signature.first == 7,
       client: MockClient((request) async {
         calls.add(request.url.host);
+        calls.add(request.url.path);
         expect(request.url.scheme, 'https');
         expect(request.url.path, contains('signed-version.json'));
         expect(request.followRedirects, isFalse);
@@ -178,6 +179,8 @@ void main() {
       containsAll([
         'raw.githubusercontent.com',
         'cdn.jsdelivr.net',
+        '/AR-HX/WeiClass/main/signed-version.json',
+        '/gh/AR-HX/WeiClass@whvc-update-data/signed-version.json',
         'v4.gh-proxy.org',
       ]),
     );
