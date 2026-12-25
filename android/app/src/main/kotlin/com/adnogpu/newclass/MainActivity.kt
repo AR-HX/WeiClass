@@ -86,6 +86,11 @@ class MainActivity : FlutterActivity() {
                     "pickTaskImage" -> taskImages.pick(this, result)
                     "pickWidgetImage" -> widgetImages.pick(this, result)
                     "shareSemesterReport" -> SemesterReportShare.handle(this, call, result)
+                    "signerSha256" -> result.success(UpdateManifest.fingerprint(this))
+                    "openRepository" -> result.success(runCatching {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/AR-HX/WeiClass")))
+                        true
+                    }.getOrDefault(false))
                     "openOriginalSite" -> result.success(runCatching {
                         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://newclass.afsmc.cn/")))
                         true
@@ -126,8 +131,8 @@ class MainActivity : FlutterActivity() {
         val mime = when (name?.substringAfterLast('.')) {
             "ics" -> "text/calendar"
             "png" -> "image/png"
-            "txt" -> if (name == "newclass-diagnostics.txt" && bytes != null && bytes.size <= 8192 &&
-                bytes.toString(Charsets.UTF_8).startsWith("newclass 诊断报告\n")) "text/plain"
+            "txt" -> if (name == "WeiClass-diagnostics.txt" && bytes != null && bytes.size <= 8192 &&
+                bytes.toString(Charsets.UTF_8).startsWith("WeiClass 诊断报告\n")) "text/plain"
                 else return result.error("format", "诊断报告格式无效", null)
             else -> return result.error("format", "不支持的文件类型", null)
         }

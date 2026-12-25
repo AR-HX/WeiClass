@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_version.dart';
+import '../privacy/privacy_page.dart';
 import '../../core/schedule/schedule_change_alerts.dart';
 import '../../core/models/schedule_data.dart';
 import '../../core/ui/app_ui.dart';
@@ -264,6 +265,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const UpdatePreferences(),
               ],
+              separator,
+              _SettingsRow(
+                icon: Icons.privacy_tip_outlined,
+                label: '隐私政策',
+                value: '查看与撤回同意',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(builder: (_) => const PrivacyPage()),
+                ),
+              ),
               separator,
               _SettingsRow(
                 icon: Icons.info_outline_rounded,

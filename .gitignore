@@ -5,6 +5,12 @@ android/local.properties
 android/key.properties
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.dpapi
+*.symbols
+*.key
+.env
 *.apk
 *.aab
 *.zip

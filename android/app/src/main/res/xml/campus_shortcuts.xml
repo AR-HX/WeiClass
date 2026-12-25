@@ -8,7 +8,7 @@
         android:shortcutShortLabel="@string/shortcut_schedule">
         <intent
             android:action="com.adnogpu.newclass.shortcut.schedule"
-            android:targetPackage="com.adnogpu.newclass.whvc"
+            android:targetPackage="com.arhx.weiclass"
             android:targetClass="com.adnogpu.newclass.CampusShortcutActivity" />
     </shortcut>
 

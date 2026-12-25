@@ -21,8 +21,8 @@ void main() {
     final restored = HomeLayout.load(await SharedPreferences.getInstance());
     expect(restored.order.toSet(), HomeModule.values.toSet());
     expect(restored.order.length, HomeModule.values.length);
-    expect(restored.visible.first, HomeModule.power);
-    expect(restored.hidden, {HomeModule.weather, HomeModule.pickup});
+    expect(restored.visible.first, HomeModule.timer);
+    expect(restored.hidden, {HomeModule.weather});
   });
 
   testWidgets('drag and toggle survive reload, reset restores defaults', (

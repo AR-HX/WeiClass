@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../storage/schedule_vault.dart';
+
 import 'package:campus_bridge/campus_bridge.dart';
 import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -32,7 +34,9 @@ DateTime? _time(Object? value) {
 
 Map<String, dynamic> _json(SharedPreferences prefs, String key) {
   try {
-    final value = jsonDecode(prefs.getString(key) ?? '');
+    final value = jsonDecode(
+      ScheduleVault.open(key, prefs.getString(key) ?? ''),
+    );
     if (value is Map<String, dynamic>) return value;
   } catch (_) {
     // A damaged record is not evidence that a query took place.
@@ -119,6 +123,7 @@ class RefreshDiagnostics {
   }) => withCacheLock(() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
+    await ScheduleVault.prepare(prefs);
     final revision = prefs.getInt(_revision) ?? 0;
     final roomNo = SettingsStore.readRoomNo(prefs);
     final room = SettingsStore.readCachedRoom(prefs);

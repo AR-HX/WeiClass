@@ -3,7 +3,6 @@ package com.adnogpu.newclass
 import android.app.Application
 import android.content.res.Configuration
 import com.adnogpu.bridge.CampusBridgePlugin
-import com.adnogpu.newclass.widget.TodayScheduleWidgetProvider
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
@@ -13,8 +12,6 @@ class CampusApplication : Application(), CampusBridgePlugin.Host {
     override fun onCreate() {
         super.onCreate()
         nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        LegacyNotificationCleanup.start(this)
-        runCatching { TodayScheduleWidgetProvider.scheduleRefresh(this, null) }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

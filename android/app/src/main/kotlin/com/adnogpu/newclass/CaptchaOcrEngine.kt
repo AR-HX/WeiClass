@@ -49,7 +49,7 @@ object CaptchaOcrEngine {
                 val text = recognizeBlocking(appContext, bytes)
                 mainHandler.post { onSuccess(listOf(text)) }
             } catch (error: Throwable) {
-                Log.w(TAG, "captcha OCR failed", error)
+                Log.w(TAG, "captcha OCR failed")
                 mainHandler.post { onError(error) }
             }
         }

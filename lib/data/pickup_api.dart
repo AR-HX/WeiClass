@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'disabled_campus_client.dart';
 
 import 'package:http/http.dart' as http;
 
@@ -54,14 +55,13 @@ class PickupResult {
 class PickupApi {
   PickupApi({
     http.Client? client,
-    this.baseUrl = 'https://api.aiks.aiksbox.com',
+    this.baseUrl = 'disabled://pickup',
     this.timeout = const Duration(seconds: 20),
-  }) : _client = client ?? http.Client();
+  }) : _client = client ?? DisabledCampusClient();
 
   static const _userAgent =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36';
-  static const _referer = 'https://ele.cabinet.aiks.aiksbox.com/';
 
   final http.Client _client;
   final String baseUrl;
@@ -78,8 +78,6 @@ class PickupApi {
             Uri.parse('$baseUrl/api/v3/ele/save/info'),
             headers: {
               'Content-Type': 'application/json',
-              'Origin': 'https://ele.cabinet.aiks.aiksbox.com',
-              'Referer': _referer,
               'User-Agent': _userAgent,
             },
             body: jsonEncode({'sn': order}),

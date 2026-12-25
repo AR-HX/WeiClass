@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import '../data/disabled_campus_client.dart';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -40,10 +41,10 @@ class UsageTracker extends ChangeNotifier {
     DateTime Function()? clock,
     int Function()? elapsedMs,
     http.Client Function()? clientFactory,
-    this.available = const bool.fromEnvironment('NEWCLASS_USAGE'),
+    this.available = false,
   }) : _clock = clock ?? DateTime.now,
        _elapsedMs = elapsedMs ?? _monotonicClock(),
-       _clientFactory = clientFactory ?? http.Client.new {
+       _clientFactory = clientFactory ?? DisabledCampusClient.new {
     if (!available || _prefs.get(_consent) != true) {
       // A build without reporting must not leave hidden consent or a retry queue.
       if (_prefs.containsKey(_consent) || _prefs.containsKey(_history)) {
@@ -248,7 +249,7 @@ class UsageTracker extends ChangeNotifier {
         if (!enabled || !identical(_days[entry.key], item)) break;
         final seconds = item.seconds;
         final request =
-            http.Request('POST', Uri.https('newclass.afsmc.cn', '/api/usage'))
+            http.Request('POST', Uri.parse('disabled://usage'))
               ..followRedirects = false
               ..headers['Content-Type'] = 'application/json'
               ..body = jsonEncode({

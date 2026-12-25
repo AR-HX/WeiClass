@@ -198,7 +198,7 @@ object WidgetRenderer {
         } catch (error: RuntimeException) {
             // A rejected RemoteViews must not mark this batch fresh. Let the next
             // broadcast rebuild from the cache even if it arrives immediately.
-            android.util.Log.w("WidgetRenderer", "Widget refresh failed", error)
+            android.util.Log.w("WidgetRenderer", "Widget refresh failed")
         }
     }
 

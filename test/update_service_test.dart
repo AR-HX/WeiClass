@@ -179,8 +179,8 @@ void main() {
       containsAll([
         'raw.githubusercontent.com',
         'cdn.jsdelivr.net',
-        '/AR-HX/WeiClass/main/signed-version.json',
-        '/gh/AR-HX/WeiClass@whvc-update-data/signed-version.json',
+        '/AR-HX/WeiClass/main/official/signed-version.json',
+        '/gh/AR-HX/WeiClass@main/official/signed-version.json',
         'v4.gh-proxy.org',
       ]),
     );
@@ -352,6 +352,9 @@ void main() {
     expect(find.text('自动检查更新'), findsNothing);
     await tester.tap(find.text('更新日志'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('1.8.11'), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining('1.8.9'), 250,
+        scrollable: find.byType(Scrollable).last);
     expect(find.textContaining('1.8.9'), findsOneWidget);
     await tester.tap(find.text('关闭'));
     await tester.pumpAndSettle();
@@ -370,7 +373,7 @@ void main() {
           }
           expect(
             request.url.path,
-            '/api/v5/repos/owner/weiclass/contents/signed-version.json',
+            '/api/v5/repos/owner/weiclass/contents/official/signed-version.json',
           );
           expect(request.headers.containsKey('Authorization'), isFalse);
           return http.Response(

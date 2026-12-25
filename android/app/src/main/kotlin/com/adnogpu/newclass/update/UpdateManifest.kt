@@ -10,8 +10,7 @@ import java.security.cert.CertificateFactory
  * The private key never leaves the release machine. */
 internal object UpdateManifest {
     @Suppress("DEPRECATION")
-    fun verify(context: Context, payload: ByteArray?, signature: ByteArray?): Boolean = runCatching {
-        if (payload == null || signature == null || payload.size !in 1..700_000 || signature.size !in 128..1024) return false
+    private fun signerBytes(context: Context): ByteArray? {
         val manager = context.packageManager
         val signatures = if (Build.VERSION.SDK_INT >= 28) {
             manager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
@@ -19,8 +18,19 @@ internal object UpdateManifest {
         } else {
             manager.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES).signatures
         }
-        val signer = signatures?.singleOrNull() ?: return false
-        val cert = CertificateFactory.getInstance("X.509").generateCertificate(signer.toByteArray().inputStream())
+        return signatures?.singleOrNull()?.toByteArray()
+    }
+
+    fun fingerprint(context: Context): String? = runCatching {
+        java.security.MessageDigest.getInstance("SHA-256")
+            .digest(signerBytes(context) ?: return null)
+            .joinToString(":") { "%02X".format(it) }
+    }.getOrNull()
+
+    fun verify(context: Context, payload: ByteArray?, signature: ByteArray?): Boolean = runCatching {
+        if (payload == null || signature == null || payload.size !in 1..700_000 || signature.size !in 128..1024) return false
+        val signer = signerBytes(context) ?: return false
+        val cert = CertificateFactory.getInstance("X.509").generateCertificate(signer.inputStream())
         Signature.getInstance("SHA256withRSA").run {
             initVerify(cert.publicKey)
             update(payload)

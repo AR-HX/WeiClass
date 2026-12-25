@@ -264,6 +264,10 @@ void main() {
     final nature = t.widget<Text>(find.text('学生独立开发 · 第三方应用'));
     expect(nature.maxLines, 1);
     expect(nature.softWrap, false);
+    await t.drag(find.byType(ListView).last, const Offset(0, -550));
+    await t.pumpAndSettle();
+    expect(find.text('https://github.com/AR-HX/WeiClass'), findsOneWidget);
+    expect(find.text('当前安装包签名证书 SHA-256'), findsOneWidget);
     expect(find.text('adnogpu'), findsOneWidget);
     expect(find.text('https://newclass.afsmc.cn/'), findsOneWidget);
     await t.pumpWidget(const SizedBox.shrink());

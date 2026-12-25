@@ -1,18 +1,12 @@
-import java.io.FileInputStream
-import java.util.Properties
-
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-val keystoreProperties = Properties()
-val keystorePropertiesFile = file("key.properties")
-if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
-}
-val hasReleaseKeystore = keystoreProperties.getProperty("storeFile") != null
+val signingFile = System.getenv("WEICLASS_KEYSTORE")
+val signingPassword = System.getenv("WEICLASS_KEY_PASSWORD")
+val hasReleaseKeystore = !signingFile.isNullOrBlank() && !signingPassword.isNullOrBlank()
 
 android {
     namespace = "com.adnogpu.newclass"
@@ -27,17 +21,17 @@ android {
     signingConfigs {
         if (hasReleaseKeystore) {
             create("release") {
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
-                storeFile = file(keystoreProperties.getProperty("storeFile"))
-                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = "weiclass"
+                keyPassword = signingPassword
+                storeFile = file(requireNotNull(signingFile))
+                storePassword = signingPassword
             }
         }
     }
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.adnogpu.newclass.whvc"
+        applicationId = "com.arhx.weiclass"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 26
@@ -57,17 +51,20 @@ android {
 
     buildTypes {
         release {
-            signingConfig = if (hasReleaseKeystore) {
-                signingConfigs.getByName("release")
-            } else {
-                // Local builds without key.properties fall back to debug signing.
-                signingConfigs.getByName("debug")
-            }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            if (hasReleaseKeystore) signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
         }
+    }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        check(hasReleaseKeystore) { "正式构建需要独立发布证书，请使用 tools/build-release.ps1" }
     }
 }
 

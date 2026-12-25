@@ -1,4 +1,5 @@
 import '../widgets/legacy_widgets.dart';
+import '../privacy_consent.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -43,10 +44,12 @@ void backgroundCallbackDispatcher() {
 }
 
 Future<void> _refreshWidgets({bool electricityOnly = false}) async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.reload();
+  if (Platform.isAndroid && !hasConsent(prefs)) return;
   final weather = electricityOnly
       ? Future<void>.value()
       : refreshWeatherIfNeeded().catchError((_) {});
-  final prefs = await SharedPreferences.getInstance();
   final store = SettingsStore(
     prefs,
     SecureCredentialStore(),

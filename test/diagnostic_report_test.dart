@@ -68,7 +68,8 @@ void main() {
     expect(report, contains('预计执行 unknown'));
     expect(report, contains('电池优化豁免 off'));
     expect(report, contains('2026-09-10 12:30 expired'));
-    expect(report, contains('ambiguousRoom'));
+    expect(report, isNot(contains('ambiguousRoom')));
+    expect(report, isNot(contains('电量')));
     expect(report, isNot(contains('1970')));
     expect(report, isNot(contains(secret)));
     expect(report, isNot(contains('12:30:41')));
@@ -100,7 +101,7 @@ void main() {
     expect(calls.map((e) => e.method), ['backgroundDiagnostics']);
     expect(clipboard, isEmpty);
     final text = tester
-        .widget<Text>(find.textContaining('newclass 诊断报告'))
+        .widget<Text>(find.textContaining('WeiClass 诊断报告'))
         .data!;
     expect(text, contains('network'));
     expect(text, contains('系统调度 unknown'));
@@ -117,7 +118,7 @@ void main() {
     await tester.tap(find.text('导出 TXT'));
     await tester.pumpAndSettle();
     expect(calls.map((e) => e.method), ['backgroundDiagnostics', 'saveExport']);
-    expect(calls.last.arguments['name'], 'newclass-diagnostics.txt');
+    expect(calls.last.arguments['name'], 'WeiClass-diagnostics.txt');
     expect(utf8.decode(calls.last.arguments['bytes']), text);
     expect(find.text('已取消导出'), findsOneWidget);
   });

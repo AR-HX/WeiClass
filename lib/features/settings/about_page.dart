@@ -124,6 +124,55 @@ class AboutPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 20),
+                const SectionLabel(text: '官方仓库与安装包签名'),
+                Card(
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.code),
+                        title: const Text('WeiClass 官方仓库'),
+                        subtitle: const Text(
+                          'https://github.com/AR-HX/WeiClass',
+                        ),
+                        onTap: () async {
+                          try {
+                            if (await const MethodChannel('newclass/native')
+                                    .invokeMethod<bool>('openRepository') ==
+                                true) {
+                              return;
+                            }
+                          } catch (_) {}
+                          await Clipboard.setData(
+                            const ClipboardData(
+                              text: 'https://github.com/AR-HX/WeiClass',
+                            ),
+                          );
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('仓库地址已复制')),
+                            );
+                          }
+                        },
+                      ),
+                      if (!AppVersion.isIOS)
+                        ListTile(
+                          title: const Text('当前安装包签名证书 SHA-256'),
+                          subtitle: FutureBuilder<String?>(
+                            future: const MethodChannel('newclass/native')
+                                .invokeMethod<String>('signerSha256'),
+                            builder: (_, snapshot) => SelectableText(
+                              snapshot.data ??
+                                  (snapshot.connectionState ==
+                                          ConnectionState.waiting
+                                      ? '读取中…'
+                                      : '无法读取证书'),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
                 const SectionLabel(text: '原项目 NewClass'),
                 const SizedBox(height: 10),
                 Card(
@@ -144,18 +193,20 @@ class AboutPage extends StatelessWidget {
                           try {
                             if (await const MethodChannel('newclass/native')
                                     .invokeMethod<bool>('openOriginalSite') ==
-                                true)
+                                true) {
                               return;
+                            }
                           } catch (_) {}
                           await Clipboard.setData(
                             const ClipboardData(
                               text: 'https://newclass.afsmc.cn/',
                             ),
                           );
-                          if (context.mounted)
+                          if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(content: Text('已复制原版下载地址')),
                             );
+                          }
                         },
                       ),
                     ],

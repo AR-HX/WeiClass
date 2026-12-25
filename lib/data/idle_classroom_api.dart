@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../core/schedule/sync_window.dart';
 import '../core/storage/settings_store.dart';
+import 'disabled_campus_client.dart';
 import 'captcha_ocr.dart';
 import 'cookie_session.dart';
 import 'idle_classroom.dart';
@@ -26,11 +27,14 @@ class IdleClassroomApi {
        _account = store.account {
     _cas = ScheduleApi(
       clock: clock,
-      session: CookieSession(client: client, checkUri: _checkUri),
+      session: CookieSession(
+        client: client ?? DisabledCampusClient(),
+        checkUri: _checkUri,
+      ),
     );
   }
 
-  static const _origin = 'https://jwgls.nustti.edu.cn';
+  static const _origin = 'disabled://classroom';
   static const _base = '$_origin/njlgdxtzkjxyhd';
   // CAS checks the original string, including the explicit default port.
   static const _service = '$_origin:443/njlgdxtzkjxyhd/loginSso';

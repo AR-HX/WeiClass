@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../core/models/electricity_balance.dart';
 import '../core/models/room_ref.dart';
-import 'http_client_factory.dart';
+import 'disabled_campus_client.dart';
 
 class ElectricityException implements Exception {
   const ElectricityException(this.message);
@@ -37,14 +37,13 @@ class ElectricityApi {
     http.Client? client,
     String? baseUrl,
     Duration? timeout,
-  }) : _client = client ?? createElectricityHttpClient(_host),
+  }) : _client = client ?? DisabledCampusClient(),
        _ownsClient = client == null,
        baseUrl = baseUrl ?? ElectricityApi.defaultBaseUrl,
        timeout = timeout ?? const Duration(seconds: 30);
 
   static const defaultBaseUrl =
-      'https://ykt.tzu.edu.cn:5005/epay/wxpage/wanxiao';
-  static const _host = 'ykt.tzu.edu.cn';
+      'disabled://electricity';
   static const _userAgent =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/120 Safari/537.36';

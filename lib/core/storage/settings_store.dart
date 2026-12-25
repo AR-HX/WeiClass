@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'schedule_vault.dart';
 import '../models/electricity_balance.dart';
 import '../models/electricity_history.dart';
 import '../models/room_ref.dart';
@@ -186,6 +187,7 @@ class SettingsStore extends ChangeNotifier {
 
   Future<T> _write<T>(Future<T> Function() action) => withCacheLock(() async {
     await _prefs.reload();
+    await ScheduleVault.prepare(_prefs);
     return action();
   });
 
@@ -288,7 +290,7 @@ class SettingsStore extends ChangeNotifier {
     final raw = _prefs.get(key);
     if (raw is String) {
       try {
-        return jsonDecode(raw) as Map<String, dynamic>;
+        return jsonDecode(ScheduleVault.open(key, raw)) as Map<String, dynamic>;
       } catch (_) {
         // A damaged profile cannot prevent loading the school's timetable.
       }
@@ -349,10 +351,13 @@ class SettingsStore extends ChangeNotifier {
     );
     await _prefs.setString(
       scheduleArchivesKey,
-      jsonEncode({
-        ..._object(scheduleArchivesKey),
-        item.semester: item.toJson(),
-      }),
+      ScheduleVault.seal(
+        scheduleArchivesKey,
+        jsonEncode({
+          ..._object(scheduleArchivesKey),
+          item.semester: item.toJson(),
+        }),
+      ),
     );
   }
 
@@ -365,7 +370,8 @@ class SettingsStore extends ChangeNotifier {
     for (final raw in items.take(ScheduleChangeBatch.historyLimit)) {
       try {
         final batch = ScheduleChangeBatch.fromJson(
-          jsonDecode(raw as String) as Map<String, dynamic>,
+          jsonDecode(ScheduleVault.open(scheduleChangesKey, raw as String))
+              as Map<String, dynamic>,
         );
         if (batch.changes.isNotEmpty) history.add(batch);
       } catch (_) {
@@ -397,7 +403,10 @@ class SettingsStore extends ChangeNotifier {
     final raw = _editsSource = _prefs.get(scheduleEditsKey);
     if (raw is String) {
       try {
-        edits = ScheduleEdits.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+        edits = ScheduleEdits.fromJson(
+          jsonDecode(ScheduleVault.open(scheduleEditsKey, raw))
+              as Map<String, dynamic>,
+        );
       } catch (_) {
         // A damaged local override must not hide the school timetable.
       }
@@ -491,7 +500,10 @@ class SettingsStore extends ChangeNotifier {
       if (value.isEmpty) {
         await _prefs.remove(key);
       } else {
-        await _prefs.setString(key, jsonEncode(value.toJson()));
+        await _prefs.setString(
+          key,
+          ScheduleVault.seal(key, jsonEncode(value.toJson())),
+        );
       }
       if (undo) {
         _undo.removeLast();
@@ -716,18 +728,25 @@ class SettingsStore extends ChangeNotifier {
       } else {
         await _prefs.setString(
           scheduleEditsKey,
-          jsonEncode(returning.edits.toJson()),
+          ScheduleVault.seal(
+            scheduleEditsKey,
+            jsonEncode(returning.edits.toJson()),
+          ),
         );
       }
       if (returning.changes.isEmpty) {
         await _prefs.remove(scheduleChangesKey);
       } else {
         await _prefs.setStringList(scheduleChangesKey, [
-          for (final batch in returning.changes) jsonEncode(batch.toJson()),
+          for (final batch in returning.changes)
+            ScheduleVault.seal(scheduleChangesKey, jsonEncode(batch.toJson())),
         ]);
       }
       final archives = _object(scheduleArchivesKey)..remove(value.semester);
-      await _prefs.setString(scheduleArchivesKey, jsonEncode(archives));
+      await _prefs.setString(
+        scheduleArchivesKey,
+        ScheduleVault.seal(scheduleArchivesKey, jsonEncode(archives)),
+      );
     }
     _loadChanges();
     if (changes.isNotEmpty) {
@@ -737,7 +756,14 @@ class SettingsStore extends ChangeNotifier {
       ];
       await _prefs.setStringList(
         scheduleChangesKey,
-        changeHistory.map((batch) => jsonEncode(batch.toJson())).toList(),
+        changeHistory
+            .map(
+              (batch) => ScheduleVault.seal(
+                scheduleChangesKey,
+                jsonEncode(batch.toJson()),
+              ),
+            )
+            .toList(),
       );
     }
     final week = value.currentWeekHint;
@@ -1046,7 +1072,7 @@ class SettingsStore extends ChangeNotifier {
     final raw = prefs.getString(scheduleKey);
     if (raw == null || raw.isEmpty) return null;
     try {
-      final json = jsonDecode(raw);
+      final json = jsonDecode(ScheduleVault.open(scheduleKey, raw));
       if (json is Map) {
         // Existing 1.4 caches have no owner. New snapshots bind the owner
         // and data in one write, also covering an interrupted account switch.
@@ -1066,7 +1092,10 @@ class SettingsStore extends ChangeNotifier {
   }) async {
     await prefs.setString(
       scheduleKey,
-      jsonEncode({...value.toJson(), 'owner': ?owner}),
+      ScheduleVault.seal(
+        scheduleKey,
+        jsonEncode({...value.toJson(), 'owner': ?owner}),
+      ),
     );
   }
 

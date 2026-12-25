@@ -289,7 +289,7 @@ class UpdateService {
     UpdateInfo? cached,
   }) async {
     if (AppVersion.isIOS) throw const UpdateException('iOS 不支持 Android 更新');
-    const path = '/AR-HX/WeiClass/main/signed-version.json';
+    const path = '/AR-HX/WeiClass/main/official/signed-version.json';
     final direct = Uri.https('raw.githubusercontent.com', path);
     final mirrors = {
       validGiteeRepository(giteeRepository),
@@ -299,12 +299,12 @@ class UpdateService {
       for (final repo in mirrors)
         Uri.https(
           'gitee.com',
-          '/api/v5/repos/$repo/contents/signed-version.json',
+          '/api/v5/repos/$repo/contents/official/signed-version.json',
         ),
       direct,
       Uri.https(
         'cdn.jsdelivr.net',
-        '/gh/AR-HX/WeiClass@whvc-update-data/signed-version.json',
+        '/gh/AR-HX/WeiClass@main/official/signed-version.json',
       ),
       for (final host in [
         'v4.gh-proxy.org',
