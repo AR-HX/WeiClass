@@ -1,3 +1,5 @@
+import 'core/widgets/legacy_widgets.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -19,7 +21,7 @@ Future<void> main() async {
     await prefs.setString('weather.region', 'huancui');
   }
   homeLayout.value = HomeLayout.load(prefs);
-  final widgets = WidgetPublisher();
+  final widgets = WidgetPublisher(enabled: legacyDesktopWidgetsEnabled);
   final store = SettingsStore(prefs, SecureCredentialStore(), widgets: widgets);
   await Future.wait([store.load(), loadAppearance(syncWidgets: false)]);
   final electricityService = ElectricityService(

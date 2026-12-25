@@ -4,7 +4,6 @@
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <!-- Android 13+ requires explicit permission for local schedule alerts. -->
@@ -63,87 +62,6 @@
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.NoDisplay" />
-        <receiver
-            android:name=".widget.TodayScheduleWidgetProvider"
-            android:exported="false"
-            android:label="@string/widget_schedule_title">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.DATE_CHANGED" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
-                <action android:name="android.intent.action.TIME_SET" />
-                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-                <action android:name="android.intent.action.USER_PRESENT" />
-                <action android:name="android.intent.action.SCREEN_ON" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_today_schedule_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.ElectricityWidgetProvider"
-            android:exported="false"
-            android:label="@string/widget_electricity_title">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_electricity_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.CombinedWidgetProvider"
-            android:exported="false"
-            android:label="@string/widget_combined_title">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_combined_info" />
-        </receiver>
-        <receiver android:name=".widget.NextClassWidgetProvider" android:exported="false" android:label="@string/widget_next_class_title">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_next_class_info" />
-        </receiver>
-        <receiver android:name=".widget.WeekScheduleWidgetProvider" android:exported="false" android:label="@string/widget_week_schedule_title">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_week_schedule_info" />
-        </receiver>
-        <receiver android:name=".widget.CampusCatWidgetProvider" android:exported="false" android:label="@string/widget_campus_cat_title">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_campus_cat_info" />
-        </receiver>
-        <receiver android:name=".widget.CampusWeatherWidgetProvider" android:exported="false" android:label="@string/widget_campus_weather_title">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_campus_weather_info" />
-        </receiver>
-        <receiver android:name=".widget.TasksWidgetProvider" android:exported="false" android:label="作业与待办">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_tasks_info" />
-        </receiver>
-        <receiver android:name=".widget.CountdownWidgetProvider" android:exported="false" android:label="校历倒计时">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_countdown_info" />
-        </receiver>
-        <service
-            android:name=".widget.ScheduleWidgetService"
-            android:exported="false"
-            android:permission="android.permission.BIND_REMOTEVIEWS" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

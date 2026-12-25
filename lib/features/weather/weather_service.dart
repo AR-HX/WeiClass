@@ -1,3 +1,5 @@
+import '../../core/widgets/legacy_widgets.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
@@ -182,6 +184,7 @@ class CampusForecast {
 }
 
 Future<bool> _widgetsNeedWeather() async {
+  if (!legacyDesktopWidgetsEnabled) return false;
   try {
     final demand = await backgroundChannel.invokeMapMethod<String, dynamic>(
       'weatherDemand',
@@ -213,7 +216,10 @@ Future<void> refreshWeatherIfNeeded({
 class WeatherService extends ChangeNotifier {
   WeatherService({required this.createClient, bool? publishWidgets})
     : _publishWidgets =
-          publishWidgets ?? (!kIsWeb && (Platform.isAndroid || Platform.isIOS));
+          publishWidgets ??
+          (legacyDesktopWidgetsEnabled &&
+              !kIsWeb &&
+              (Platform.isAndroid || Platform.isIOS));
   final http.Client? Function() createClient;
   final bool _publishWidgets;
 

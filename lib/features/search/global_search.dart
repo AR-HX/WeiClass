@@ -1,3 +1,5 @@
+import '../../core/widgets/legacy_widgets.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -82,13 +84,14 @@ final _shortcuts = <SearchEntry<Widget>>[
     const WallpaperPage(),
     '模糊',
   ),
-  SearchEntry(
-    SearchGroup.settings,
-    '桌面组件',
-    '添加与独立配置',
-    const WidgetSettingsPage(),
-    '小部件',
-  ),
+  if (legacyDesktopWidgetsEnabled)
+    SearchEntry(
+      SearchGroup.settings,
+      '桌面组件',
+      '添加与独立配置',
+      const WidgetSettingsPage(),
+      '小部件',
+    ),
   SearchEntry(
     SearchGroup.settings,
     '猫咪小屋',

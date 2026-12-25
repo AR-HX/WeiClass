@@ -32,3 +32,10 @@ flutter test test/whvc_ui_test.dart test/whvc_test.dart test/whvc_sync_test.dart
 - 每次发布同签名、同 applicationId 的稳定版 APK，确保 versionCode 递增，并命名 `WeiClass-版本号.apk`（例如 WeiClass-1.8.9.apk），上传到对应 `v版本号` GitHub Release，之后更新独立数据分支。记录真实 versionName、versionCode、文件名、精确字节数、SHA-256、发布时间及更新内容。
 - 先上传并验证 APK，再发布 version.json；不将开发测试包当稳定版，以免误提醒用户。下载仅允许 GitHub 官方 HTTPS 地址和有界官方资产重定向，保留文件大小、SHA-256、APK 包名、签名及版本校验。网络不通时提供 GitHub Releases 手动下载入口。
 - 不需要购买域名、服务器或开通其他服务。Android 更新需要用户允许此来源安装并在系统安装器确认，不静默安装。iOS 更新不在本次范围内。
+
+### 更新与原生组件（test.5）
+- 普通桌面组件暂时下线：应用入口和 APK Provider 已停用；保留历史实现供后续适配 vivo 等厂商。
+- Android 每次冷启动检查，前景恢复最多每 5 分钟一次（避免切换安装器反复弹窗）；不受旧版开关和跳过设置影响。更新可选择暂不下载安装。
+- 发布正式版：上传同一签名的 WeiClass-版本.apk 到 GitHub Releases；在版本数据分支同步 version.json 和 signed-version.json。
+- 生成 signed-version.json：在原签名电脑设置 WEICLASS_STORE_PASSWORD、WEICLASS_KEY_PASSWORD 环境变量，使用 JDK 17 执行 tools/SignUpdateManifest.java <keystore> <alias> version.json signed-version.json <APK签名证书SHA256>。勿提交密钥或密码。APK 必须与已安装包签名匹配。
+- 更新数据同时从 GitHub 直连、jsDelivr 和固定加速线路读取，客户端仅接受安装包签名证书验证通过的信息；APK 下载自动切换线路，并核验大小、SHA-256、包名、版本和签名。第三方加速线路没有可用性保证；长期可增设经匿名下载实测的个人国内镜像。

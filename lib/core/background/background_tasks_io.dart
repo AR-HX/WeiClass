@@ -1,3 +1,5 @@
+import '../widgets/legacy_widgets.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -26,7 +28,9 @@ void backgroundCallbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
     DartPluginRegistrant.ensureInitialized();
     try {
-      if (task == _backgroundTaskName) {
+      if (task == _backgroundTaskName &&
+          (legacyDesktopWidgetsEnabled ||
+              inputData?['electricityOnly'] != true)) {
         await _refreshWidgets(
           electricityOnly: inputData?['electricityOnly'] == true,
         );
@@ -46,7 +50,7 @@ Future<void> _refreshWidgets({bool electricityOnly = false}) async {
   final store = SettingsStore(
     prefs,
     SecureCredentialStore(),
-    widgets: WidgetPublisher(),
+    widgets: WidgetPublisher(enabled: legacyDesktopWidgetsEnabled),
   );
   try {
     await store.load();
@@ -338,6 +342,11 @@ Future<void> initBackgroundRefresh() async {
   }
   if (!Platform.isAndroid) return;
   await Workmanager().initialize(backgroundCallbackDispatcher);
+  if (!legacyDesktopWidgetsEnabled) {
+    try {
+      await Workmanager().cancelByUniqueName("newclass.electricity.manual");
+    } catch (_) {}
+  }
   await clearLegacyPickupChecks(cancel: Workmanager().cancelByUniqueName);
   await Workmanager().registerPeriodicTask(
     _backgroundTaskUniqueName,

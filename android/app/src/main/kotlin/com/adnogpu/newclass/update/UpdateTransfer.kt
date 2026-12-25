@@ -16,9 +16,10 @@ internal data class UpdatePackage(
         require(route.isEmpty() || route == "github.com")
     }
 
-    val hosts get() = listOf("github.com")
+    val hosts get() = if (route == "github.com") listOf("github.com") else listOf("v4.gh-proxy.org", "gh-proxy.org", "github.com", "v6.gh-proxy.org", "cdn.gh-proxy.org")
     val apk get() = "WeiClass-$name.apk"
     val asset get() = URL("https://github.com/AR-HX/WeiClass/releases/download/v$name/$apk")
+    fun assetFor(host: String) = if (host == "github.com") asset else URL("https://$host/$asset")
     val key get() = "$code-$size-$sha"
 
 
@@ -32,6 +33,8 @@ internal fun safeUpdateRedirect(original: URL, candidate: URL): Boolean =
         candidate.userInfo == null && candidate.ref == null &&
         when (candidate.host.lowercase()) {
             "github.com" -> candidate.path == original.path
+            "v4.gh-proxy.org", "gh-proxy.org", "v6.gh-proxy.org", "cdn.gh-proxy.org" ->
+                candidate.path == "/$original"
             "release-assets.githubusercontent.com", "objects.githubusercontent.com",
             "github-releases.githubusercontent.com" -> true
             else -> false
@@ -150,8 +153,8 @@ internal class UpdateTransfer(
         return true
     }
 
-    private fun openRequest(offset: Long, oldTag: String?): HttpURLConnection {
-        var next = spec.asset
+    private fun openRequest(host: String, offset: Long, oldTag: String?): HttpURLConnection {
+        var next = spec.assetFor(host)
         repeat(6) {
             check()
             if (!safeUpdateRedirect(spec.asset, next)) throw IOException("更新地址不受信任")
@@ -160,7 +163,7 @@ internal class UpdateTransfer(
             try {
                 http.instanceFollowRedirects = false
                 http.useCaches = false
-                http.connectTimeout = 12000
+                http.connectTimeout = 8000
                 http.readTimeout = 20000
                 http.setRequestProperty("Accept-Encoding", "identity")
                 if (offset > 0) {
@@ -186,7 +189,7 @@ internal class UpdateTransfer(
         check()
         val offset = part.length()
         val oldTag = validator.takeIf { it.isFile }?.readText()?.takeIf { strongTag(it) }
-        val http = openRequest(offset, oldTag)
+        val http = openRequest(host, offset, oldTag)
         try {
             check()
             val status = http.responseCode

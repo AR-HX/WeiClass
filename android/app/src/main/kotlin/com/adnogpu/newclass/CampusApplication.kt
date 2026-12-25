@@ -3,7 +3,7 @@ package com.adnogpu.newclass
 import android.app.Application
 import android.content.res.Configuration
 import com.adnogpu.bridge.CampusBridgePlugin
-import com.adnogpu.newclass.widget.WidgetRenderer
+import com.adnogpu.newclass.widget.TodayScheduleWidgetProvider
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
@@ -14,6 +14,7 @@ class CampusApplication : Application(), CampusBridgePlugin.Host {
         super.onCreate()
         nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         LegacyNotificationCleanup.start(this)
+        runCatching { TodayScheduleWidgetProvider.scheduleRefresh(this, null) }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -21,14 +22,13 @@ class CampusApplication : Application(), CampusBridgePlugin.Host {
         val mode = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
         if (mode != nightMode) {
             nightMode = mode
-            WidgetRenderer.updateAll(this)
         }
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "scheduleChangeAlert" -> result.success(ScheduleChangeNotifications.publish(this, call.argument<Int>("count") ?: 0))
-            "weatherDemand" -> result.success(mapOf("widget" to WidgetRenderer.needsWeather(this)))
+            "weatherDemand" -> result.success(mapOf("widget" to false))
             else -> result.notImplemented()
         }
     }

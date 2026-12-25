@@ -181,7 +181,7 @@ class _NewClassAppState extends State<NewClassApp> with WidgetsBindingObserver {
     final now = DateTime.now();
     final previous = _lastUpdateCheck;
     if (previous != null &&
-        now.difference(previous) < const Duration(hours: 24)) {
+        now.difference(previous) < const Duration(minutes: 5)) {
       return;
     }
     final context = _navigatorKey.currentState?.overlay?.context;

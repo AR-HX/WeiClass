@@ -95,14 +95,14 @@ void main() {
   });
 
   testWidgets(
-    'application palette persists without replacing a pinned widget color',
+    'application palette persists without refreshing disabled legacy widgets',
     (tester) async {
       saved['widget_palette'] = 'mint';
       SharedPreferences.setMockInitialValues({'app_palette': 'unknown'});
       await loadAppearance();
       expect(appPalette.value, 'sky');
-      expect(saved['app_palette'], 'sky');
-      expect(refreshed, hasLength(3));
+      expect(saved['app_palette'], isNull);
+      expect(refreshed, isEmpty);
       refreshed.clear();
       await tester.pumpWidget(
         MaterialApp(home: Scaffold(body: AppearancePreferences())),
@@ -113,12 +113,12 @@ void main() {
       await tester.tap(find.text('香芋紫'));
       await tester.pumpAndSettle();
       expect(appPalette.value, 'lavender');
-      expect(saved, {'app_palette': 'lavender', 'widget_palette': 'mint'});
-      expect(refreshed, hasLength(3));
+      expect(saved, {'widget_palette': 'mint'});
+      expect(refreshed, isEmpty);
       appPalette.value = 'sky';
       await loadAppearance();
       expect(appPalette.value, 'lavender');
-      expect(refreshed, hasLength(3));
+      expect(refreshed, isEmpty);
     },
   );
 
@@ -221,7 +221,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      for (final label in ['应用主题', '桌面组件', '校园综合 · 4×2', '跟随系统']) {
+      expect(find.text('桌面组件'), findsNothing);
+      for (final label in ['应用主题', '应用版本', '检查更新', '更新日志']) {
         await tester.scrollUntilVisible(
           find.text(label),
           210,

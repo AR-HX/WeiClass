@@ -163,6 +163,15 @@ class UpdateTransferTest {
         assertEquals(6, requests.size)
     }
 
+    @Test fun mirrorFallbackWhenDirectUnavailable() {
+        val task = transfer(spec.copy(route = "")) {
+            if (it.host == "v4.gh-proxy.org") Reply(it, 503, byteArrayOf())
+            else Reply(it, 200, bytes)
+        }
+        assertArrayEquals(bytes, task.download().readBytes())
+        assertEquals(listOf("v4.gh-proxy.org","gh-proxy.org"), requests.map { it.url.host })
+    }
+
     @Test fun cancelledDownloadDoesNotAdvanceToAnotherMirrorAndCanResume() {
         var cancelled = false
         val task = transfer(spec.copy(route = ""), check = {

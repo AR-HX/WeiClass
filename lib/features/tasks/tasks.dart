@@ -9,6 +9,7 @@ import '../../core/models/course.dart';
 import '../../core/models/schedule_data.dart';
 import '../../core/storage/settings_store.dart';
 import '../../core/ui/app_ui.dart';
+import '../../core/widgets/legacy_widgets.dart';
 import '../schedule/cat_profile.dart';
 import 'task_images.dart';
 import 'task_model.dart';

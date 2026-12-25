@@ -154,7 +154,7 @@ class _PreferencesEditorState extends State<_PreferencesEditor> {
                 if (store.scheduleArchives.isEmpty)
                   const Text('同步到新学期时，自动保留原课表、开学日和修改记录。')
                 else ...[
-                  const Text('历史课表仅供查看，不影响当前学期的桌面组件。'),
+                  const Text('历史课表仅供查看，不影响当前学期的课表。'),
                   for (final archive in store.scheduleArchives)
                     ListTile(
                       contentPadding: EdgeInsets.zero,
@@ -205,9 +205,7 @@ class _PreferencesEditorState extends State<_PreferencesEditor> {
                 if (_mode == BellMode.school)
                   const Text('使用教务课表的节次时间。')
                 else ...[
-                  const Text(
-                    '请核对时间后保存。冬夏模板仅供参考，可分别修改。单独设置的课程时间优先。保存后同步到桌面组件。',
-                  ),
+                  const Text('请核对时间后保存。冬夏模板仅供参考，可分别修改。单独设置的课程时间优先。保存后应用到当前课表。'),
                   for (final slot in widget.slots)
                     Padding(
                       padding: const EdgeInsets.only(top: 14),

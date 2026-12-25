@@ -1,3 +1,5 @@
+import '../core/widgets/legacy_widgets.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,21 +30,27 @@ Future<void> loadAppearance({bool syncWidgets = true}) async {
 
 Future<void> syncWidgetPalette() => _syncWidgets(appPalette.value);
 
-Future<void> refreshAppearanceWidgets() => Future.wait([
-  for (final provider in [
-    WidgetPublisher.scheduleProvider,
-    WidgetPublisher.electricityProvider,
-    'CombinedWidgetProvider',
-  ])
-    HomeWidget.updateWidget(
-      androidName: provider,
-      qualifiedAndroidName:
-          '${WidgetPublisher.androidPackage}.widget.$provider',
-    ),
-]);
+Future<void> refreshAppearanceWidgets() => !legacyDesktopWidgetsEnabled
+    ? Future<void>.value()
+    : Future.wait([
+        for (final provider in [
+          WidgetPublisher.scheduleProvider,
+          WidgetPublisher.electricityProvider,
+          'CombinedWidgetProvider',
+        ])
+          HomeWidget.updateWidget(
+            androidName: provider,
+            qualifiedAndroidName:
+                '${WidgetPublisher.androidPackage}.widget.$provider',
+          ),
+      ]);
 
 Future<void> _syncWidgets(String key) async {
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+  if (!legacyDesktopWidgetsEnabled ||
+      kIsWeb ||
+      defaultTargetPlatform != TargetPlatform.android) {
+    return;
+  }
   try {
     final current = await HomeWidget.getWidgetData<String>(_appPaletteKey);
     if (current == key || (current == null && key == AppPalette.cream.name)) {

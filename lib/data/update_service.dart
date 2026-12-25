@@ -211,13 +211,26 @@ class UpdateInfo {
 class UpdateService {
   UpdateService({
     http.Client? client,
-    this.timeout = const Duration(seconds: 15),
-  }) : _client = client ?? http.Client();
+    this.timeout = const Duration(seconds: 8),
+    Future<bool> Function(Uint8List, Uint8List)? verifyManifest,
+  }) : _client = client ?? http.Client(),
+       _verifyManifest = verifyManifest ?? _nativeVerify;
 
   static const _channel = MethodChannel('newclass/native');
   static const _maxMetadata = 1024 * 1024;
   final http.Client _client;
   final Duration timeout;
+  final Future<bool> Function(Uint8List, Uint8List) _verifyManifest;
+
+  static Future<bool> _nativeVerify(
+    Uint8List payload,
+    Uint8List signature,
+  ) async =>
+      await _channel.invokeMethod<bool>("verifyUpdateManifest", {
+        "payload": payload,
+        "signature": signature,
+      }) ==
+      true;
 
   Future<String> _read(Uri url, Future<void> abort) async {
     final uri = url.replace(
@@ -241,39 +254,68 @@ class UpdateService {
     return utf8.decode(bytes.takeBytes());
   }
 
+  /// All sources carry exactly the same signed metadata. Public mirrors may
+  /// replay or fail, but cannot forge a new version or changelog.
   Future<UpdateInfo> fetchLatest({
     UpdateRoute route = UpdateRoute.automatic,
     int minimumCode = 0,
     UpdateInfo? cached,
   }) async {
     if (AppVersion.isIOS) throw const UpdateException('iOS 不支持 Android 更新');
-    const path = '/AR-HX/WeiClass/whvc-update-data/version.json';
-    final abort = Completer<void>();
-    try {
-      final body = await _read(
-        Uri.https('raw.githubusercontent.com', path),
-        abort.future,
-      ).timeout(timeout);
-      final info = UpdateInfo.fromJson(
-        jsonDecode(body) as Map<String, dynamic>,
-      );
-      if (info.versionCode < minimumCode ||
-          (cached != null &&
-              (info.versionCode < cached.versionCode ||
-                  (info.versionCode == cached.versionCode &&
-                      !info.samePackage(cached))))) {
-        throw const UpdateException('更新信息已过期或与已核对版本不一致');
+    const path = '/AR-HX/WeiClass/whvc-update-data/signed-version.json';
+    final direct = Uri.https('raw.githubusercontent.com', path);
+    final candidates = [
+      direct,
+      Uri.https(
+        'cdn.jsdelivr.net',
+        '/gh/AR-HX/WeiClass@whvc-update-data/signed-version.json',
+      ),
+      for (final host in [
+        'v4.gh-proxy.org',
+        'gh-proxy.org',
+        'v6.gh-proxy.org',
+        'cdn.gh-proxy.org',
+      ])
+        Uri.parse('https://$host/$direct'),
+    ];
+    Future<UpdateInfo?> read(Uri uri) async {
+      final abort = Completer<void>();
+      try {
+        final text = await _read(uri, abort.future).timeout(timeout);
+        final envelope = jsonDecode(text) as Map<String, dynamic>;
+        final payload = base64Decode(envelope['payload'] as String);
+        final signature = base64Decode(envelope['signature'] as String);
+        if (payload.length > 700000 ||
+            signature.length > 1024 ||
+            !await _verifyManifest(payload, signature)) {
+          return null;
+        }
+        final info = UpdateInfo.fromJson(
+          jsonDecode(utf8.decode(payload)) as Map<String, dynamic>,
+        );
+        if (info.versionCode < minimumCode ||
+            (cached != null &&
+                (info.versionCode < cached.versionCode ||
+                    (info.versionCode == cached.versionCode &&
+                        !info.samePackage(cached))))) {
+          return null;
+        }
+        return info;
+      } catch (_) {
+        return null;
+      } finally {
+        abort.complete();
       }
-      return info;
-    } on UpdateException {
-      rethrow;
-    } catch (_) {
-      throw const UpdateException(
-        '无法获取 WeiClass 更新信息，请检查网络或前往 GitHub Releases',
-      );
-    } finally {
-      abort.complete();
     }
+
+    final valid = (await Future.wait(candidates.map(read)))
+        .whereType<UpdateInfo>()
+        .toList();
+    if (valid.isEmpty) {
+      throw const UpdateException('所有更新线路暂时不可用，请稍后重试');
+    }
+    valid.sort((a, b) => b.versionCode.compareTo(a.versionCode));
+    return valid.first;
   }
 
   Future<T> _fetch<T extends Object>(

@@ -1,3 +1,5 @@
+import '../../core/widgets/legacy_widgets.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -180,11 +182,12 @@ class _CalendarPageState extends State<CalendarPage> {
     appBar: AppBar(
       title: const Text('校历倒计时'),
       actions: [
-        IconButton(
-          tooltip: '添加桌面组件',
-          onPressed: _pin,
-          icon: const Icon(Icons.widgets_outlined),
-        ),
+        if (legacyDesktopWidgetsEnabled)
+          IconButton(
+            tooltip: '添加桌面组件',
+            onPressed: _pin,
+            icon: const Icon(Icons.widgets_outlined),
+          ),
         IconButton(
           tooltip: '更新校历',
           onPressed: _busy ? null : _refresh,

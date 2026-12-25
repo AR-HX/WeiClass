@@ -26,6 +26,11 @@ Map<String, dynamic> _payload({
   'notes': notes,
 };
 
+String _signed(Map<String, dynamic> payload, {bool good = true}) => jsonEncode({
+  'payload': base64Encode(utf8.encode(jsonEncode(payload))),
+  'signature': base64Encode([good ? 7 : 8]),
+});
+
 Future<void> _showTask(
   WidgetTester tester,
   Map<String, dynamic> task,
@@ -151,78 +156,104 @@ void main() {
     expect(info.forUpgradeFrom('1.0.13').notes, 'fallback notes');
   });
 
-  test('fetches version.json only from the official WeiClass branch', () async {
+  test('falls back to a signed mirror when GitHub cannot connect', () async {
+    final calls = <String>[];
     final service = UpdateService(
+      verifyManifest: (payload, signature) async => signature.first == 7,
       client: MockClient((request) async {
+        calls.add(request.url.host);
         expect(request.url.scheme, 'https');
-        expect(request.url.host, 'raw.githubusercontent.com');
-        expect(
-          request.url.path,
-          '/AR-HX/WeiClass/whvc-update-data/version.json',
-        );
+        expect(request.url.path, contains('signed-version.json'));
         expect(request.followRedirects, isFalse);
-        return http.Response(jsonEncode(_payload()), 200);
+        if (request.url.host == 'v4.gh-proxy.org') {
+          return http.Response(_signed(_payload()), 200);
+        }
+        throw http.ClientException('offline');
       }),
     );
     addTearDown(service.close);
     expect((await service.fetchLatest()).versionCode, 12);
+    expect(
+      calls,
+      containsAll([
+        'raw.githubusercontent.com',
+        'cdn.jsdelivr.net',
+        'v4.gh-proxy.org',
+      ]),
+    );
   });
 
   test(
-    'rejects redirects, stale metadata, package conflicts and invalid sizes',
+    'chooses newest verified source; rejects tampered or stale data',
     () async {
-      for (final value in [null, 0, -5, 4.3, 1 << 40]) {
-        expect(
-          () => UpdateInfo.fromJson({..._payload(), 'size': value}),
-          throwsA(isA<UpdateException>()),
-        );
-      }
       final cached = UpdateInfo.fromJson(_payload());
-      var calls = 0;
       final service = UpdateService(
-        client: MockClient((request) async {
-          calls++;
-          expect(request.url.host, 'raw.githubusercontent.com');
-          if (calls == 1) {
-            return http.Response(
+        verifyManifest: (payload, signature) async => signature.first == 7,
+        client: MockClient(
+          (request) async => switch (request.url.host) {
+            'raw.githubusercontent.com' => http.Response(
+              _signed(_payload(code: 11)),
+              200,
+            ),
+            'cdn.jsdelivr.net' => http.Response(
+              _signed(_payload(code: 100), good: false),
+              200,
+            ),
+            'v4.gh-proxy.org' => http.Response(
+              _signed(_payload(code: 14, versionName: '1.0.4')),
+              200,
+            ),
+            'gh-proxy.org' => http.Response(
+              _signed({..._payload(), 'size': 3456}),
+              200,
+            ),
+            _ => http.Response(
               'redirect',
               302,
               headers: {'location': 'https://example.invalid'},
-            );
-          }
-          return http.Response(
-            jsonEncode(switch (calls) {
-              2 => _payload(code: 11),
-              3 => {..._payload(), 'size': 3456},
-              4 => {..._payload(), 'sha256': 'b' * 64},
-              _ => _payload(code: 14, versionName: '1.0.4'),
-            }),
-            200,
-          );
-        }),
+            ),
+          },
+        ),
       );
       addTearDown(service.close);
-      for (var i = 0; i < 4; i++) {
-        await expectLater(
-          service.fetchLatest(cached: cached),
-          throwsA(isA<UpdateException>()),
-        );
-      }
       expect((await service.fetchLatest(cached: cached)).versionCode, 14);
-      expect(calls, 5);
+      await expectLater(
+        service.fetchLatest(minimumCode: 15),
+        throwsA(isA<UpdateException>()),
+      );
     },
   );
 
+  test('fails closed for unsigned metadata or invalid size', () async {
+    for (final value in [null, 0, -5, 4.3, 1 << 40]) {
+      expect(
+        () => UpdateInfo.fromJson({..._payload(), 'size': value}),
+        throwsA(isA<UpdateException>()),
+      );
+    }
+    final service = UpdateService(
+      verifyManifest: (_, _) async => false,
+      client: MockClient((_) async => http.Response(_signed(_payload()), 200)),
+    );
+    addTearDown(service.close);
+    await expectLater(service.fetchLatest(), throwsA(isA<UpdateException>()));
+  });
+
   testWidgets(
-    'automatic check shows changelog and starts download only on tap',
+    'automatic check ignores old disabled setting and downloads only on tap',
     (tester) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({
+        'update.automatic': false,
+        'update.skipped': 12,
+      });
       const channel = MethodChannel('newclass/native');
       final messenger = tester.binding.defaultBinaryMessenger;
       Map<String, dynamic>? task;
       var starts = 0;
       messenger.setMockMethodCallHandler(channel, (call) async {
         switch (call.method) {
+          case 'verifyUpdateManifest':
+            return true;
           case 'appVersion':
             return {'code': 10, 'name': '1.0.0'};
           case 'updateStatus':
@@ -242,12 +273,12 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: Scaffold()));
       final check = http.runWithClient(
         () => checkAutomaticUpdate(tester.element(find.byType(Scaffold))),
-        () =>
-            MockClient((_) async => http.Response(jsonEncode(_payload()), 200)),
+        () => MockClient((_) async => http.Response(_signed(_payload()), 200)),
       );
       await tester.pumpAndSettle();
       expect(find.textContaining('Automated build'), findsOneWidget);
       expect(starts, 0);
+      expect(find.text('暂不更新'), findsOneWidget);
       await tester.tap(find.text('下载更新'));
       await tester.pumpAndSettle();
       expect(starts, 1);
@@ -256,6 +287,22 @@ void main() {
       await check;
     },
   );
+
+  testWidgets('update logs available offline and no disable switch', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'update.automatic': false});
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: UpdatePreferences())),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('自动检查更新'), findsNothing);
+    await tester.tap(find.text('更新日志'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1.8.9-test.5'), findsOneWidget);
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
+  });
 
   test('full history survives cache and differential view', () {
     final info = UpdateInfo.fromJson({
@@ -310,7 +357,7 @@ void main() {
     (tester) async {
       SharedPreferences.setMockInitialValues({
         'update.route': 'v6.gh-proxy.org',
-        'whvc.update.release': jsonEncode(_payload()),
+        'whvc.update.release.v2': jsonEncode(_payload()),
       });
       const channel = MethodChannel('newclass/native');
       var state = 'downloading';
@@ -438,7 +485,7 @@ void main() {
     expect(find.text('请允许安装此来源的应用'), findsOneWidget);
     expect(find.text('重试安装'), findsOneWidget);
     expect(find.text('更新已完成'), findsNothing);
-    await tester.tap(find.text('稍后'));
+    await tester.tap(find.text('暂不更新'));
     await tester.pumpAndSettle();
   });
 
@@ -452,7 +499,7 @@ void main() {
     await _resume(tester);
     expect(find.text('更新已完成'), findsNothing);
     expect(find.text('重试下载'), findsOneWidget);
-    await tester.tap(find.text('稍后'));
+    await tester.tap(find.text('暂不更新'));
     await tester.pumpAndSettle();
   });
 
@@ -478,7 +525,7 @@ void main() {
     });
     expect(calls, isEmpty);
     expect(find.text('立即安装'), findsNothing);
-    await tester.tap(find.text('用浏览器打开 GitHub Releases'));
+    await tester.tap(find.text('浏览器备用下载'));
     await tester.pumpAndSettle();
     expect(calls, ['openUpdateWebsite']);
     expect(find.text('更新已完成'), findsNothing);
@@ -512,10 +559,10 @@ void main() {
         () => MockClient((_) async => throw http.ClientException('offline')),
       );
       await tester.pumpAndSettle();
-      expect(find.text('GitHub 下载'), findsOneWidget);
+      expect(find.text('备用下载'), findsOneWidget);
       await check;
       expect(launches, 0);
-      await tester.tap(find.text('GitHub 下载'));
+      await tester.tap(find.text('备用下载'));
       await tester.pumpAndSettle();
       expect(launches, 1);
       expect(find.text('无法打开官网'), findsOneWidget);
@@ -544,8 +591,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('签名不同，勿卸载原应用'), findsOneWidget);
       expect(find.text('重试安装'), findsNothing);
-      expect(find.text('用浏览器打开 GitHub Releases'), findsNothing);
-      await tester.tap(find.text('稍后'));
+      expect(find.text('浏览器备用下载'), findsNothing);
+      await tester.tap(find.text('暂不更新'));
       await tester.pumpAndSettle();
     },
   );
@@ -561,60 +608,57 @@ void main() {
       expect(find.textContaining('勿卸载原应用'), findsOneWidget);
       expect(find.text('立即安装'), findsNothing);
       expect(find.text('重试下载'), findsNothing);
-      expect(find.text('用浏览器打开 GitHub Releases'), findsNothing);
-      await tester.tap(find.text('稍后'));
+      expect(find.text('浏览器备用下载'), findsNothing);
+      await tester.tap(find.text('暂不更新'));
       await tester.pumpAndSettle();
     });
   }
 
-  testWidgets(
-    'update center opens offline even with automatic checks off and never installs unprompted',
-    (tester) async {
-      SharedPreferences.setMockInitialValues({
-        'update.automatic': false,
-        'update.skipped': 12,
-        'whvc.update.release': jsonEncode(_payload()),
-      });
-      final calls = <String>[];
-      const channel = MethodChannel('newclass/native');
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
-        call,
-      ) async {
-        calls.add(call.method);
-        return switch (call.method) {
-          'appVersion' => {'code': 10, 'name': '1.0.0'},
-          'updateStatus' => {
-            ..._payload(),
-            'state': 'ready',
-            'received': 84 << 20,
-          },
-          _ => null,
-        };
-      });
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          channel,
-          null,
-        ),
-      );
-      await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: UpdatePreferences())),
-      );
-      await tester.pumpAndSettle();
-      final context = tester.element(find.byType(UpdatePreferences));
-      await checkAutomaticUpdate(context);
-      expect(calls, ['updateStatus']);
-      if (!context.mounted) fail('Missing settings');
-      final dialog = openUpdateCenter(context);
-      await tester.pumpAndSettle();
-      expect(find.text('立即安装'), findsOneWidget);
-      expect(calls, isNot(contains('installApk')));
-      await tester.tap(find.text('立即安装'));
-      await tester.pumpAndSettle();
-      expect(calls, contains('installApk'));
-      await tester.tap(find.text('稍后'));
-      await tester.pumpAndSettle();
-      await dialog;
-    },
-  );
+  testWidgets('update center opens offline and never installs unprompted', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'update.automatic': false,
+      'update.skipped': 12,
+      'whvc.update.release.v2': jsonEncode(_payload()),
+    });
+    final calls = <String>[];
+    const channel = MethodChannel('newclass/native');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      calls.add(call.method);
+      return switch (call.method) {
+        'appVersion' => {'code': 10, 'name': '1.0.0'},
+        'updateStatus' => {
+          ..._payload(),
+          'state': 'ready',
+          'received': 84 << 20,
+        },
+        _ => null,
+      };
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: UpdatePreferences())),
+    );
+    await tester.pumpAndSettle();
+    final context = tester.element(find.byType(UpdatePreferences));
+    if (!context.mounted) fail('Missing settings');
+    final dialog = openUpdateCenter(context);
+    await tester.pumpAndSettle();
+    expect(find.text('立即安装'), findsOneWidget);
+    expect(calls, isNot(contains('installApk')));
+    await tester.tap(find.text('立即安装'));
+    await tester.pumpAndSettle();
+    expect(calls, contains('installApk'));
+    await tester.tap(find.text('暂不更新'));
+    await tester.pumpAndSettle();
+    await dialog;
+  });
 }

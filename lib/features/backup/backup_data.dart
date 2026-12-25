@@ -1,6 +1,8 @@
+import '../../core/widgets/legacy_widgets.dart';
+
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
 
 import '../../core/schedule/schedule_preferences.dart';
 import '../../core/widgets/widget_options.dart';
@@ -15,15 +17,14 @@ enum BackupItem {
   preferences('课表显示与作息'),
   widgets('桌面组件默认设置'),
   cat('猫咪昵称与开关'),
-  updates('自动更新检查与下载线路');
+  updates('旧版更新设置');
 
   const BackupItem(this.label);
   final String label;
 
   // Preserve the complete wire schema when reading codes from another OS.
   bool get supported =>
-      defaultTargetPlatform != TargetPlatform.iOS ||
-      (this != widgets && this != updates);
+      (legacyDesktopWidgetsEnabled || this != widgets) && this != updates;
 
   static Iterable<BackupItem> get available => values.where((i) => i.supported);
 }

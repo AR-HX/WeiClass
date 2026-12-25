@@ -39,14 +39,17 @@ Future<void> showUpdateDialog(
 }
 
 Future<void> showReleaseHistory(BuildContext context, UpdateInfo info) =>
+    showReleaseHistoryText(context, info.fullHistory);
+
+Future<void> showReleaseHistoryText(BuildContext context, String notes) =>
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('完整更新历史'),
+        title: const Text('更新日志'),
         content: SizedBox(
           width: 440,
           height: MediaQuery.sizeOf(context).height * 0.6,
-          child: _ReleaseNotes(notes: info.fullHistory),
+          child: _ReleaseNotes(notes: notes),
         ),
         actions: [
           TextButton(
@@ -325,7 +328,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             children: [
-              if (ApkInstaller.supported)
+              if (ApkInstaller.supported && task != null)
                 TextButton.icon(
                   onPressed: _busy
                       ? null
@@ -334,17 +337,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                           external: _ExternalStep.website,
                         ),
                   icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                  label: const Text('用浏览器打开 GitHub Releases'),
-                ),
-              if (!ready)
-                TextButton(
-                  onPressed: _busy || settings == null
-                      ? null
-                      : () async {
-                          await settings.skip(widget.info.versionCode);
-                          if (context.mounted) Navigator.pop(context);
-                        },
-                  child: const Text('跳过此版本'),
+                  label: const Text('浏览器备用下载'),
                 ),
             ],
           ),
@@ -368,7 +361,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                 _active
                     ? '后台下载'
                     : widget.available
-                    ? '稍后'
+                    ? '暂不更新'
                     : '关闭',
               ),
             ),

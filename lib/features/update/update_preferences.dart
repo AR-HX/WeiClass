@@ -5,6 +5,7 @@ import '../../core/update/apk_installer.dart';
 import '../../core/update/update_settings.dart';
 import '../../data/update_service.dart';
 import 'update_dialog.dart';
+import 'local_release_notes.dart';
 
 bool _checking = false;
 int _manualRequest = 0;
@@ -32,10 +33,10 @@ Future<void> checkAutomaticUpdate(BuildContext context) async {
       }
       return;
     }
-    // Reconcile work and clean installed/expired packages even with prompts off.
+    // Reconcile current download; Android checks are always enabled.
     final task = await ApkInstaller.status();
     final settings = await UpdateSettings.load();
-    if (!settings.automatic || task?.active == true) return;
+    if (task?.active == true) return;
     final current = await service.currentVersion();
     final info = task?.ready == true
         ? _taskInfo(task!, settings)
@@ -43,7 +44,6 @@ Future<void> checkAutomaticUpdate(BuildContext context) async {
     if (request != _manualRequest ||
         !context.mounted ||
         updateDialogOpen ||
-        !settings.shouldPrompt(info.versionCode) ||
         info.versionCode <= current.code) {
       return;
     }
@@ -77,6 +77,15 @@ Future<void> _open(BuildContext context, {required bool history}) async {
   var offerWebsite = false;
   try {
     final settings = await UpdateSettings.load();
+    if (history && !AppVersion.isIOS) {
+      if (!context.mounted || request != _manualRequest) return;
+      final cached = settings.cached;
+      final notes = cached != null && cached.versionCode > 51
+          ? '${cached.fullHistory}\n\n$localReleaseNotes'
+          : localReleaseNotes;
+      await showReleaseHistoryText(context, notes);
+      return;
+    }
     if (AppVersion.isIOS) {
       if (!context.mounted || request != _manualRequest) return;
       if (history) {
@@ -154,7 +163,7 @@ Future<void> _open(BuildContext context, {required bool history}) async {
           ),
           action: offerWebsite
               ? SnackBarAction(
-                  label: 'GitHub 下载',
+                  label: '备用下载',
                   onPressed: () async {
                     try {
                       await ApkInstaller.openWebsite();
@@ -165,7 +174,7 @@ Future<void> _open(BuildContext context, {required bool history}) async {
                             content: Text(
                               error is UpdateException
                                   ? error.message
-                                  : '无法打开 GitHub Releases',
+                                  : '无法打开备用下载页',
                             ),
                           ),
                         );
@@ -232,18 +241,20 @@ class _UpdatePreferencesState extends State<UpdatePreferences> {
         valueListenable: UpdateSettings.changes,
         builder: (context, _, _) => Column(
           children: [
-            SwitchListTile(
-              title: const Text('自动检查更新'),
-              subtitle: const Text('启动时提醒新版本，手动检查不受影响'),
-              value: settings.automatic,
-              onChanged: settings.setAutomatic,
-            ),
-            if (settings.skipped != null)
-              ListTile(
-                title: Text('已跳过构建 ${settings.skipped}'),
-                subtitle: const Text('点按恢复提醒'),
-                onTap: () => settings.skip(null),
+            if (AppVersion.isIOS) ...[
+              SwitchListTile(
+                title: const Text('自动检查更新'),
+                subtitle: const Text('启动时提醒新版本，手动检查不受影响'),
+                value: settings.automatic,
+                onChanged: settings.setAutomatic,
               ),
+              if (settings.skipped != null)
+                ListTile(
+                  title: Text('已跳过构建 ${settings.skipped}'),
+                  subtitle: const Text('点按恢复提醒'),
+                  onTap: () => settings.skip(null),
+                ),
+            ],
             if (AppVersion.isIOS)
               ListTile(
                 title: const Text('更新线路'),
@@ -252,7 +263,7 @@ class _UpdatePreferencesState extends State<UpdatePreferences> {
                 onTap: () => chooseUpdateRoute(context, settings),
               ),
             ListTile(
-              title: const Text('完整更新历史'),
+              title: const Text('更新日志'),
               trailing: const Icon(Icons.history_rounded),
               onTap: () => _open(context, history: true),
             ),

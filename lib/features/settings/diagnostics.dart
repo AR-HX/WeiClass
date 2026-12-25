@@ -1,3 +1,4 @@
+import '../../core/widgets/legacy_widgets.dart';
 import 'diagnostic_report.dart';
 
 import 'package:flutter/foundation.dart';
@@ -406,12 +407,19 @@ class _DiagnosticsPageState extends State<DiagnosticsPage>
                       if (local != null) ...[
                         const Divider(),
                         _business('后台课表同步', local.schedule),
-                        _note('后台记录也包含桌面组件发起的刷新。任务运行后可能跳过查询，只有实际更新成功才记为成功。'),
+                        _note('任务运行后可能跳过查询，只有实际更新成功才记为成功。'),
                       ],
                     ]),
-                    _section(Icons.schedule, '组件刷新时间', [
-                      _setting('exact', '精确闹钟', '可用', '未允许，组件刷新可能延迟', 'exact'),
-                    ]),
+                    if (legacyDesktopWidgetsEnabled)
+                      _section(Icons.schedule, '组件刷新时间', [
+                        _setting(
+                          'exact',
+                          '精确闹钟',
+                          '可用',
+                          '未允许，组件刷新可能延迟',
+                          'exact',
+                        ),
+                      ]),
                     _section(Icons.battery_saver_outlined, '电池与后台活动', [
                       _setting(
                         'exempt',
@@ -437,7 +445,7 @@ class _DiagnosticsPageState extends State<DiagnosticsPage>
                         expect: false,
                       ),
                     ]),
-                    _widgets(),
+                    if (legacyDesktopWidgetsEnabled) _widgets(),
                     _brands(),
                   ],
                 ],

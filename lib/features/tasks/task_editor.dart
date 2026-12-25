@@ -502,10 +502,11 @@ class _TaskEditorState extends State<_TaskEditor> {
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 16),
-              Text(
-                '桌面组件可能显示待办标题，不会显示备注、课程、子任务和附件。',
-                style: theme.textTheme.bodySmall,
-              ),
+              if (legacyDesktopWidgetsEnabled)
+                Text(
+                  '桌面组件可能显示待办标题，不会显示备注、课程、子任务和附件。',
+                  style: theme.textTheme.bodySmall,
+                ),
             ],
           ),
         ),

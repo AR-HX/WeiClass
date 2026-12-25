@@ -1,3 +1,4 @@
+import '../../core/widgets/legacy_widgets.dart';
 import '../../data/schedule_service.dart';
 
 import 'package:flutter/foundation.dart'
@@ -209,32 +210,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(children: [HapticFeedbackTile()]),
           ),
           const SizedBox(height: 22),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 4),
-            child: SectionLabel(text: '桌面组件'),
-          ),
-          const SizedBox(height: 12),
-          if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) ...[
-            _WidgetPreviews(
-              onScheduleTap: () => _pinWidget(context, schedule: true),
-              onElectricityTap: () => _pinWidget(context, schedule: false),
+          if (legacyDesktopWidgetsEnabled) ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4),
+              child: SectionLabel(text: '桌面组件'),
             ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                for (final tasks in [true, false])
-                  FilledButton.tonalIcon(
-                    onPressed: () => _pinWidget(context, tasks: tasks),
-                    icon: const Icon(Icons.add_rounded),
-                    label: Text(tasks ? '作业与待办' : '校历倒计时'),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
+            if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) ...[
+              _WidgetPreviews(
+                onScheduleTap: () => _pinWidget(context, schedule: true),
+                onElectricityTap: () => _pinWidget(context, schedule: false),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final tasks in [true, false])
+                    FilledButton.tonalIcon(
+                      onPressed: () => _pinWidget(context, tasks: tasks),
+                      icon: const Icon(Icons.add_rounded),
+                      label: Text(tasks ? '作业与待办' : '校历倒计时'),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+            ],
+            const WidgetPreferences(),
           ],
-          const WidgetPreferences(),
           const SizedBox(height: 22),
           _SettingsPanel(
             title: '应用版本',
@@ -258,7 +261,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _SettingsRow(
                   icon: Icons.system_update_alt_rounded,
                   label: '检查更新',
-                  value: 'GitHub 发布版',
+                  value: '自动选择线路',
                   onTap: () => openUpdateCenter(context),
                 ),
                 const UpdatePreferences(),

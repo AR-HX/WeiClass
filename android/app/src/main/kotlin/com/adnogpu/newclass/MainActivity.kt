@@ -1,13 +1,12 @@
 package com.adnogpu.newclass
 
-import android.app.AlarmManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import com.adnogpu.newclass.update.UpdateJobs
-import com.adnogpu.newclass.widget.TodayScheduleWidgetProvider
+import com.adnogpu.newclass.update.UpdateManifest
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -18,12 +17,6 @@ class MainActivity : FlutterActivity() {
     private val permissionRequestCode = 2001
     private val taskImages = TaskImages()
     private val widgetImages = com.adnogpu.newclass.widget.WidgetImages()
-
-    override fun onResume() {
-        super.onResume()
-        // Reconcile missed midnight/end-of-lesson alarms without a network sync.
-        sendBroadcast(TodayScheduleWidgetProvider.refreshIntent(this))
-    }
 
     override fun onNewIntent(intent: Intent) {
         // The widget stream may still be starting when Android restores a task.
@@ -59,10 +52,11 @@ class MainActivity : FlutterActivity() {
                     }
                     "updateCacheInfo", "updateStatus", "startUpdate", "cancelUpdate", "clearUpdate", "installApk", "openUpdateWebsite" ->
                         UpdateJobs.handle(this, call, result)
+                    "verifyUpdateManifest" -> result.success(UpdateManifest.verify(this, call.argument<ByteArray>("payload"), call.argument<ByteArray>("signature")))
                     "scheduleNotificationPermission" -> result.success(ScheduleChangeNotifications.permission(this, call.argument<Boolean>("automatic") == true))
                     "scheduleNotificationStatus" -> result.success(ScheduleChangeNotifications.enabled(this))
                     "testScheduleNotification" -> result.success(ScheduleChangeNotifications.test(this))
-                    "requestWidgetPin" -> WidgetPinning.request(this, call.argument<String>("provider")) { result.success(it) }
+                    "requestWidgetPin" -> result.success(false)
                     "openHomeScreen" -> result.success(runCatching {
                         startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -165,17 +159,6 @@ class MainActivity : FlutterActivity() {
                     Uri.parse("package:$packageName"),
                 ),
             )
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val alarmManager = getSystemService(AlarmManager::class.java)
-            if (alarmManager != null && !alarmManager.canScheduleExactAlarms()) {
-                permissionIntents.add(
-                    Intent(
-                        Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                        Uri.parse("package:$packageName"),
-                    ),
-                )
-            }
         }
         launchNextPermission()
     }
