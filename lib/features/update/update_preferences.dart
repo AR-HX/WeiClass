@@ -112,7 +112,7 @@ Future<void> _open(BuildContext context, {required bool history}) async {
     if (history && !AppVersion.isIOS) {
       if (!context.mounted || request != _manualRequest) return;
       final cached = settings.cached;
-      final notes = cached != null && cached.versionCode > 53
+      final notes = cached != null && cached.versionCode > 54
           ? '${cached.fullHistory}\n\n$localReleaseNotes'
           : localReleaseNotes;
       await showReleaseHistoryText(context, notes);
