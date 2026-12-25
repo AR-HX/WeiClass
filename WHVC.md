@@ -25,3 +25,10 @@ flutter test test/whvc_ui_test.dart test/whvc_test.dart test/whvc_sync_test.dart
 
 - Android 开启通知权限后，前台或后台教务同步已成功保存同学期的课表变动时发送一条本地通知，点击打开课表变动记录；首次同步、账号/学期切换、相同课表、未接受的可疑数据及同步失败不发送。不会将课程或教务账号发送到服务器，后台检查时间仍受系统限制。
 - 应用内添加组件采用 Android 原生 AppWidgetManager 的实际返回值；不支持应用内请求的桌面需要长按桌面空白处，从 WeiClass 的小部件/原子组件手动添加。后台诊断会显示已注册组件数、桌面是否支持应用内添加及实例数。
+
+## 免费 GitHub 自动更新
+
+- Android 通过本仓库 `whvc-update-data` 分支根目录的 `version.json` 检查稳定版；每天前台检查一次，也可以在设置手动检查。未安装最新构建时弹出版本与更新日志，用户点击下载并经 Android 系统确认安装。
+- 每次发布同签名、同 applicationId 的稳定版 APK，确保 versionCode 递增，并命名 `WeiClass-版本号.apk`（例如 WeiClass-1.8.9.apk），上传到对应 `v版本号` GitHub Release，之后更新独立数据分支。记录真实 versionName、versionCode、文件名、精确字节数、SHA-256、发布时间及更新内容。
+- 先上传并验证 APK，再发布 version.json；不将开发测试包当稳定版，以免误提醒用户。下载仅允许 GitHub 官方 HTTPS 地址和有界官方资产重定向，保留文件大小、SHA-256、APK 包名、签名及版本校验。网络不通时提供 GitHub Releases 手动下载入口。
+- 不需要购买域名、服务器或开通其他服务。Android 更新需要用户允许此来源安装并在系统安装器确认，不静默安装。iOS 更新不在本次范围内。

@@ -301,12 +301,12 @@ class _UpdateDialogState extends State<_UpdateDialog> {
               (task?.error.isNotEmpty == true ? task?.error : widget.warning);
     final notice = switch (_pending) {
       _ExternalStep.installer => '请在系统安装器中确认，返回后将检查安装结果',
-      _ExternalStep.website => '请在官网下载 Android 版，返回后将检查安装结果',
+      _ExternalStep.website => '请从 GitHub Releases 下载 WeiClass，返回后将检查安装结果',
       null when _retryInstall && !_busy && error == null =>
         ready ? '安装未完成或已取消，可重试安装' : '安装未完成，请重新下载',
       _ => null,
     };
-    final route = settings?.route ?? UpdateRoute.automatic;
+    const route = UpdateRoute.automatic;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -334,17 +334,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                           external: _ExternalStep.website,
                         ),
                   icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                  label: const Text('用浏览器打开官网下载页'),
-                ),
-              if (!ready)
-                TextButton(
-                  onPressed: _busy || settings == null
-                      ? null
-                      : () async {
-                          await chooseUpdateRoute(context, settings);
-                          if (mounted) setState(() {});
-                        },
-                  child: Text('线路 · ${route.label}'),
+                  label: const Text('用浏览器打开 GitHub Releases'),
                 ),
               if (!ready)
                 TextButton(

@@ -24,6 +24,7 @@ import 'theme/app_background.dart';
 import 'theme/appearance.dart';
 import 'features/schedule/schedule_screen.dart';
 import 'features/settings/settings_screen.dart';
+import 'features/update/update_preferences.dart';
 import 'features/setup/setup_screen.dart';
 import 'features/study/study_screen.dart';
 import 'theme/app_theme.dart';
@@ -66,6 +67,7 @@ class _NewClassAppState extends State<NewClassApp> with WidgetsBindingObserver {
   final _taskShares = TaskShareReceiver();
   Timer? _scheduleTimer;
   int? _lastRevision;
+  DateTime? _lastUpdateCheck;
 
   void _onIdentityChanged() {
     if (_lastRevision == widget.store.revision) return;
@@ -105,6 +107,7 @@ class _NewClassAppState extends State<NewClassApp> with WidgetsBindingObserver {
         }
         _refreshPlanner();
         unawaited(_initPlatform());
+        _checkUpdateOnResume();
       });
     }
   }
@@ -169,6 +172,38 @@ class _NewClassAppState extends State<NewClassApp> with WidgetsBindingObserver {
     );
   }
 
+  void _checkUpdateOnResume() {
+    if (!widget.enablePlatformServices ||
+        kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+    final now = DateTime.now();
+    final previous = _lastUpdateCheck;
+    if (previous != null &&
+        now.difference(previous) < const Duration(hours: 24)) {
+      return;
+    }
+    final context = _navigatorKey.currentState?.overlay?.context;
+    if (context == null ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    _lastUpdateCheck = now;
+    unawaited(
+      Future<void>.delayed(const Duration(seconds: 2), () async {
+        if (mounted &&
+            context.mounted &&
+            WidgetsBinding.instance.lifecycleState ==
+                AppLifecycleState.resumed) {
+          await checkAutomaticUpdate(context);
+        } else {
+          _lastUpdateCheck = null;
+        }
+      }),
+    );
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_mobile && widget.enablePlatformServices) {
@@ -177,6 +212,7 @@ class _NewClassAppState extends State<NewClassApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _refreshPlanner();
       _refreshScheduleSilently();
+      _checkUpdateOnResume();
     }
   }
 

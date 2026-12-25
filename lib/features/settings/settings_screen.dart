@@ -23,6 +23,7 @@ import 'diagnostics.dart';
 import 'cache_management.dart';
 import 'widget_preferences.dart';
 import 'about_page.dart';
+import '../update/update_preferences.dart';
 
 const _nativeChannel = MethodChannel('newclass/native');
 
@@ -149,7 +150,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _SettingsRow(
                   icon: Icons.notifications_outlined,
                   label: '调课通知',
-                  value: '授权与管理',
+                  value: '授权与横幅设置',
                   onTap: () async {
                     if (!await ScheduleChangeAlerts.request(automatic: false) &&
                         context.mounted) {
@@ -251,6 +252,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
               ),
+              if (!kIsWeb &&
+                  defaultTargetPlatform == TargetPlatform.android) ...[
+                separator,
+                _SettingsRow(
+                  icon: Icons.system_update_alt_rounded,
+                  label: '检查更新',
+                  value: 'GitHub 发布版',
+                  onTap: () => openUpdateCenter(context),
+                ),
+                const UpdatePreferences(),
+              ],
               separator,
               _SettingsRow(
                 icon: Icons.info_outline_rounded,
@@ -398,8 +410,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (pinned) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('桌面已接受请求；请在系统弹窗确认。没有弹窗时可长按桌面手动添加'),
-          action: SnackBarAction(label: '设置', onPressed: _openAppSettings),
+          content: const Text('已检测到新桌面组件'),
+          action: SnackBarAction(label: '桌面', onPressed: _openHomeScreen),
         ),
       );
       return;
@@ -414,18 +426,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       builder: (sheetContext) => _SettingsSheet(
-        title: '未能添加$name',
+        title: '尚未确认添加$name',
         icon: Icons.widgets_outlined,
-        action: '打开应用设置',
+        action: '返回桌面',
         dismiss: '知道了',
         onPressed: () {
           Navigator.of(sheetContext).pop();
-          _openAppSettings();
+          _openHomeScreen();
         },
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SectionLabel(text: '手动添加'),
+            const SectionLabel(text: '如果桌面没有确认弹窗，可手动添加'),
             const SizedBox(height: 4),
             Text('长按桌面空白处 → 添加小部件/原子组件 → WeiClass → $name'),
             const SizedBox(height: 16),
@@ -434,11 +446,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
               style: Theme.of(sheetContext).textTheme.titleSmall,
             ),
             const SizedBox(height: 4),
-            const Text('如果系统提供「桌面快捷方式」等相关权限，可以允许后重试；不同桌面不一定支持应用内请求。'),
+            const Text('桌面可能不显示系统确认弹窗，应用无法强制弹出。若已经添加成功，可忽略此提示。'),
+            TextButton(
+              onPressed: _openAppSettings,
+              child: const Text('打开应用设置'),
+            ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _openHomeScreen() async {
+    try {
+      await _nativeChannel.invokeMethod('openHomeScreen');
+    } catch (_) {}
   }
 
   Future<void> _openAppSettings() async {

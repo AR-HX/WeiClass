@@ -33,7 +33,7 @@ class UpdateSettings {
       _save(_prefs.setString('update.route', route.host));
 
   UpdateInfo? get cached {
-    final value = _prefs.getString('update.release');
+    final value = _prefs.getString('whvc.update.release');
     if (value == null) return null;
     try {
       return UpdateInfo.fromJson(jsonDecode(value) as Map<String, dynamic>);
@@ -48,12 +48,12 @@ class UpdateSettings {
   ) async {
     final info = await service.fetchLatest(
       route: route,
-      minimumCode: current.code,
+      minimumCode: 0,
       cached: cached,
     );
     final latest = cached;
     if (latest != null && latest.versionCode > info.versionCode) return latest;
-    await _prefs.setString('update.release', jsonEncode(info.toJson()));
+    await _prefs.setString('whvc.update.release', jsonEncode(info.toJson()));
     return info;
   }
 }

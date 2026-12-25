@@ -25,7 +25,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 internal object UpdateJobs {
-    private const val JOB = "newclass.update.apk"
+    private const val JOB = "weiclass.update.apk.v2"
     private val executor = Executors.newSingleThreadExecutor()
     private val active = setOf("queued", "downloading", "retrying", "verifying")
     private fun prefs(context: Context) = context.getSharedPreferences(JOB, Context.MODE_PRIVATE)
@@ -37,8 +37,12 @@ internal object UpdateJobs {
 
     private fun SharedPreferences.spec(): UpdatePackage? {
         val sha = getString("sha256", null) ?: return null
-        return UpdatePackage(getLong("versionCode", 0), getString("versionName", null).orEmpty(),
-            getLong("size", 0), sha, getString("route", null).orEmpty())
+        return runCatching {
+            UpdatePackage(getLong("versionCode", 0), getString("versionName", null).orEmpty(),
+                getLong("size", 0), sha, getString("route", null).orEmpty()).also {
+                    require(getString("apk", null) == it.apk)
+                }
+        }.getOrNull()
     }
 
     private fun SharedPreferences.active() = getString("state", null) in active
@@ -72,17 +76,17 @@ internal object UpdateJobs {
     private fun start(context: Context, call: MethodCall) {
         val store = prefs(context)
         check(!store.active()) { "已有下载任务，请先取消" }
-        require(call.argument<String>("apk") == "newclass.apk")
         val spec = UpdatePackage(call.argument<Number>("versionCode")!!.toLong(),
             call.argument<String>("versionName")!!, call.argument<Number>("size")!!.toLong(),
-            call.argument<String>("sha256")!!, call.argument<String>("route")!!)
+            call.argument<String>("sha256")!!, "")
+        require(call.argument<String>("apk") == spec.apk)
         check(spec.code > installed(context).code) { "此版本无需安装" }
         val request = OneTimeWorkRequest.Builder(UpdateWorker::class.java)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setBackoffCriteria(BackoffPolicy.LINEAR, 15, TimeUnit.SECONDS).build()
         clear(context, spec.key)
         check(store.edit().putLong("versionCode", spec.code).putString("versionName", spec.name)
-            .putLong("size", spec.size).putString("sha256", spec.sha).putString("apk", "newclass.apk")
+            .putLong("size", spec.size).putString("sha256", spec.sha).putString("apk", spec.apk)
             .putString("route", spec.route).putString("id", request.id.toString())
             .putLong("updated", System.currentTimeMillis()).putString("state", "queued").commit())
         WorkManager.getInstance(context).enqueueUniqueWork(JOB, ExistingWorkPolicy.REPLACE, request).result.get()
@@ -197,7 +201,7 @@ internal object UpdateJobs {
                                 ArchiveError.PACKAGE.name -> error(ArchiveError.PACKAGE.message)
                             }
                             // Never pass release metadata or a caller-supplied URL to another app.
-                            Intent(Intent.ACTION_VIEW, Uri.parse("https://newclass.afsmc.cn/#download"))
+                            Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/AR-HX/WeiClass/releases/latest"))
                                 .addCategory(Intent.CATEGORY_BROWSABLE)
                         }
                         else -> error("未知更新操作")

@@ -67,9 +67,20 @@ class _WidgetSettingsPageState extends State<WidgetSettingsPage>
       SnackBar(
         content: Text(
           ok
-              ? '桌面已接受添加${kind.title}的请求，请在系统弹窗确认'
-              : '桌面未接受请求。长按桌面空白处，选择「小部件/原子组件 → WeiClass → ${kind.title}」手动添加',
+              ? '已检测到新添加的${kind.title}'
+              : '尚未确认添加。长按桌面空白处，选择「小部件/原子组件 → WeiClass → ${kind.title}」手动添加',
         ),
+        action: ok
+            ? null
+            : SnackBarAction(
+                label: '返回桌面',
+                onPressed: () async {
+                  try {
+                    await const MethodChannel('newclass/native')
+                        .invokeMethod('openHomeScreen');
+                  } catch (_) {}
+                },
+              ),
       ),
     );
     await _refresh();

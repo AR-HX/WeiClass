@@ -62,7 +62,12 @@ class MainActivity : FlutterActivity() {
                     "scheduleNotificationPermission" -> result.success(ScheduleChangeNotifications.permission(this, call.argument<Boolean>("automatic") == true))
                     "scheduleNotificationStatus" -> result.success(ScheduleChangeNotifications.enabled(this))
                     "testScheduleNotification" -> result.success(ScheduleChangeNotifications.test(this))
-                    "requestWidgetPin" -> result.success(WidgetPinning.request(this, call.argument<String>("provider")))
+                    "requestWidgetPin" -> WidgetPinning.request(this, call.argument<String>("provider")) { result.success(it) }
+                    "openHomeScreen" -> result.success(runCatching {
+                        startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        true
+                    }.getOrDefault(false))
                     "appVersion" -> {
                         try {
                             val info = packageManager.getPackageInfo(packageName, 0)

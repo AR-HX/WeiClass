@@ -19,7 +19,7 @@ Map<String, dynamic> _payload({
 }) => {
   'versionName': versionName,
   'versionCode': code,
-  'apk': 'newclass.apk',
+  'apk': 'WeiClass-$versionName.apk',
   'sha256': 'a' * 64,
   'size': 84 * 1024 * 1024,
   'publishedAt': '2026-11-25T11:00:00Z',
@@ -53,17 +53,16 @@ Future<void> _resume(WidgetTester tester) async {
 }
 
 void main() {
-  test('parses update metadata and builds proxy URLs', () {
+  test('parses update metadata and builds a pinned WeiClass release URL', () {
     final info = UpdateInfo.fromJson(_payload());
     expect(info.versionName, '1.0.2');
     expect(info.versionCode, 12);
-    expect(info.apk, 'newclass.apk');
+    expect(info.apk, 'WeiClass-1.0.2.apk');
     expect(info.sizeMb, closeTo(84, 0.01));
     expect(
       info.downloadUrl,
-      'https://v4.gh-proxy.org/https://github.com/adnogpu/newclass/releases/download/latest/newclass.apk',
+      'https://github.com/AR-HX/WeiClass/releases/download/v1.0.2/WeiClass-1.0.2.apk',
     );
-    expect(UpdateRoute.cdn.asset(info.apk).host, 'cdn.gh-proxy.org');
   });
 
   test('rejects unsafe or incomplete metadata', () {
@@ -152,84 +151,25 @@ void main() {
     expect(info.forUpgradeFrom('1.0.13').notes, 'fallback notes');
   });
 
-  test('fetches version.json through gh-proxy first', () async {
-    final client = MockClient((request) async {
-      expect(request.url.host, 'v4.gh-proxy.org');
-      return http.Response(
-        jsonEncode(_payload()),
-        200,
-        headers: {'content-type': 'application/json'},
-      );
-    });
-    final service = UpdateService(client: client);
-    final info = await service.fetchLatest();
-    expect(info.versionCode, 12);
-    service.close();
-  });
-
-  const hosts = [
-    'v4.gh-proxy.org',
-    'gh-proxy.org',
-    'v6.gh-proxy.org',
-    'cdn.gh-proxy.org',
-  ];
-
-  test('metadata and package use exactly four routes in order', () async {
-    final calls = <String>[];
+  test('fetches version.json only from the official WeiClass branch', () async {
     final service = UpdateService(
       client: MockClient((request) async {
-        expect(request.followRedirects, isFalse);
         expect(request.url.scheme, 'https');
+        expect(request.url.host, 'raw.githubusercontent.com');
         expect(
           request.url.path,
-          '/https://github.com/adnogpu/newclass/releases/download/latest/version.json',
+          '/AR-HX/WeiClass/whvc-update-data/version.json',
         );
-        calls.add(request.url.host);
-        return switch (calls.length) {
-          1 => http.Response('down', 502),
-          2 => http.Response('<html>', 200),
-          3 => http.Response(jsonEncode(_payload(code: 3)), 200),
-          _ => http.Response(jsonEncode(_payload(code: 13)), 200),
-        };
+        expect(request.followRedirects, isFalse);
+        return http.Response(jsonEncode(_payload()), 200);
       }),
     );
     addTearDown(service.close);
-    expect((await service.fetchLatest(minimumCode: 12)).versionCode, 13);
-    expect(calls, hosts);
-    expect(
-      UpdateRoute.automatic.candidates.map((e) => e.asset('newclass.apk').host),
-      hosts,
-    );
+    expect((await service.fetchLatest()).versionCode, 12);
   });
 
   test(
-    'all routes fail closed, manual mode only attempts the selected host',
-    () async {
-      final calls = <String>[];
-      final service = UpdateService(
-        client: MockClient((request) async {
-          calls.add(request.url.host);
-          return http.Response(
-            'redirect',
-            302,
-            headers: {'location': 'https://github.com'},
-          );
-        }),
-      );
-      addTearDown(service.close);
-      await expectLater(service.fetchLatest(), throwsA(isA<UpdateException>()));
-      expect(calls, hosts);
-      calls.clear();
-      await expectLater(
-        service.fetchLatest(route: UpdateRoute.ipv6),
-        throwsA(isA<UpdateException>()),
-      );
-      expect(calls, ['v6.gh-proxy.org']);
-    },
-  );
-
-  test(
-    'stale versions, mixed metadata and invalid sizes are rejected',
+    'rejects redirects, stale metadata, package conflicts and invalid sizes',
     () async {
       for (final value in [null, 0, -5, 4.3, 1 << 40]) {
         expect(
@@ -242,20 +182,78 @@ void main() {
       final service = UpdateService(
         client: MockClient((request) async {
           calls++;
+          expect(request.url.host, 'raw.githubusercontent.com');
+          if (calls == 1) {
+            return http.Response(
+              'redirect',
+              302,
+              headers: {'location': 'https://example.invalid'},
+            );
+          }
           return http.Response(
             jsonEncode(switch (calls) {
-              1 => _payload(code: 11),
-              2 => {..._payload(), 'size': 3456},
-              3 => {..._payload(), 'sha256': 'b' * 64},
-              _ => _payload(code: 14),
+              2 => _payload(code: 11),
+              3 => {..._payload(), 'size': 3456},
+              4 => {..._payload(), 'sha256': 'b' * 64},
+              _ => _payload(code: 14, versionName: '1.0.4'),
             }),
             200,
           );
         }),
       );
       addTearDown(service.close);
+      for (var i = 0; i < 4; i++) {
+        await expectLater(
+          service.fetchLatest(cached: cached),
+          throwsA(isA<UpdateException>()),
+        );
+      }
       expect((await service.fetchLatest(cached: cached)).versionCode, 14);
-      expect(calls, 4);
+      expect(calls, 5);
+    },
+  );
+
+  testWidgets(
+    'automatic check shows changelog and starts download only on tap',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      const channel = MethodChannel('newclass/native');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      Map<String, dynamic>? task;
+      var starts = 0;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        switch (call.method) {
+          case 'appVersion':
+            return {'code': 10, 'name': '1.0.0'};
+          case 'updateStatus':
+            return task;
+          case 'startUpdate':
+            starts++;
+            expect(call.arguments['apk'], 'WeiClass-1.0.2.apk');
+            expect(call.arguments['route'], '');
+            expect(call.arguments['sha256'], 'a' * 64);
+            task = {..._payload(), 'state': 'queued'};
+            return null;
+          default:
+            fail('unexpected method');
+        }
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+      final check = http.runWithClient(
+        () => checkAutomaticUpdate(tester.element(find.byType(Scaffold))),
+        () =>
+            MockClient((_) async => http.Response(jsonEncode(_payload()), 200)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Automated build'), findsOneWidget);
+      expect(starts, 0);
+      await tester.tap(find.text('下载更新'));
+      await tester.pumpAndSettle();
+      expect(starts, 1);
+      await tester.tap(find.text('后台下载'));
+      await tester.pumpAndSettle();
+      await check;
     },
   );
 
@@ -308,11 +306,11 @@ void main() {
   });
 
   testWidgets(
-    'background, resume, cancel and retry retain the selected route',
+    'background, resume, cancel and retry retain the official release source',
     (tester) async {
       SharedPreferences.setMockInitialValues({
         'update.route': 'v6.gh-proxy.org',
-        'update.release': jsonEncode(_payload()),
+        'whvc.update.release': jsonEncode(_payload()),
       });
       const channel = MethodChannel('newclass/native');
       var state = 'downloading';
@@ -326,7 +324,7 @@ void main() {
           case 'updateStatus':
             return {
               ..._payload(),
-              'host': 'v6.gh-proxy.org',
+              'host': 'github.com',
               'state': state,
               'received': 42 << 20,
               'speed': 2 << 20,
@@ -336,7 +334,7 @@ void main() {
             return null;
           case 'startUpdate':
             starts++;
-            expect(call.arguments['route'], 'v6.gh-proxy.org');
+            expect(call.arguments['route'], '');
             expect(call.arguments['sha256'], 'a' * 64);
             state = 'queued';
             return null;
@@ -480,7 +478,7 @@ void main() {
     });
     expect(calls, isEmpty);
     expect(find.text('立即安装'), findsNothing);
-    await tester.tap(find.text('用浏览器打开官网下载页'));
+    await tester.tap(find.text('用浏览器打开 GitHub Releases'));
     await tester.pumpAndSettle();
     expect(calls, ['openUpdateWebsite']);
     expect(find.text('更新已完成'), findsNothing);
@@ -514,10 +512,10 @@ void main() {
         () => MockClient((_) async => throw http.ClientException('offline')),
       );
       await tester.pumpAndSettle();
-      expect(find.text('官网下载'), findsOneWidget);
+      expect(find.text('GitHub 下载'), findsOneWidget);
       await check;
       expect(launches, 0);
-      await tester.tap(find.text('官网下载'));
+      await tester.tap(find.text('GitHub 下载'));
       await tester.pumpAndSettle();
       expect(launches, 1);
       expect(find.text('无法打开官网'), findsOneWidget);
@@ -546,7 +544,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('签名不同，勿卸载原应用'), findsOneWidget);
       expect(find.text('重试安装'), findsNothing);
-      expect(find.text('用浏览器打开官网下载页'), findsNothing);
+      expect(find.text('用浏览器打开 GitHub Releases'), findsNothing);
       await tester.tap(find.text('稍后'));
       await tester.pumpAndSettle();
     },
@@ -563,7 +561,7 @@ void main() {
       expect(find.textContaining('勿卸载原应用'), findsOneWidget);
       expect(find.text('立即安装'), findsNothing);
       expect(find.text('重试下载'), findsNothing);
-      expect(find.text('用浏览器打开官网下载页'), findsNothing);
+      expect(find.text('用浏览器打开 GitHub Releases'), findsNothing);
       await tester.tap(find.text('稍后'));
       await tester.pumpAndSettle();
     });
@@ -575,7 +573,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'update.automatic': false,
         'update.skipped': 12,
-        'update.release': jsonEncode(_payload()),
+        'whvc.update.release': jsonEncode(_payload()),
       });
       final calls = <String>[];
       const channel = MethodChannel('newclass/native');

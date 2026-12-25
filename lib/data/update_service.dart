@@ -50,11 +50,6 @@ enum UpdateRoute {
 
   static UpdateRoute parse(String? host) =>
       values.firstWhere((route) => route.host == host, orElse: () => automatic);
-
-  Uri asset(String file) => Uri.https(
-    candidates.first.host,
-    '/https://github.com/adnogpu/newclass/releases/download/latest/$file',
-  );
 }
 
 class UpdateInfo {
@@ -80,7 +75,10 @@ class UpdateInfo {
 
   double get sizeMb => size <= 0 ? 0 : size / (1024 * 1024);
 
-  String get downloadUrl => UpdateRoute.automatic.asset(apk).toString();
+  String get downloadUrl => Uri.https(
+    'github.com',
+    '/AR-HX/WeiClass/releases/download/v$versionName/$apk',
+  ).toString();
 
   Map<String, dynamic> toJson() => {
     'versionName': versionName,
@@ -98,6 +96,7 @@ class UpdateInfo {
   bool samePackage(UpdateInfo other) =>
       versionCode == other.versionCode &&
       versionName == other.versionName &&
+      apk == other.apk &&
       size == other.size &&
       sha256 == other.sha256;
 
@@ -127,9 +126,6 @@ class UpdateInfo {
 
   factory UpdateInfo.fromJson(Map<String, dynamic> json) {
     final apk = json['apk'];
-    if (apk != 'newclass.apk') {
-      throw const UpdateException('更新包文件名无效');
-    }
     final sha = '${json['sha256'] ?? ''}'.toLowerCase();
     if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(sha)) {
       throw const UpdateException('更新包校验值无效');
@@ -137,7 +133,8 @@ class UpdateInfo {
     final name = json['versionName'];
     final code = int.tryParse('${json['versionCode']}');
     if (name is! String ||
-        name.trim().isEmpty ||
+        !RegExp(r'^[0-9]+\.[0-9]+\.[0-9]+$').hasMatch(name) ||
+        apk != 'WeiClass-$name.apk' ||
         name.length > 100 ||
         code == null ||
         code <= 0 ||
@@ -165,7 +162,7 @@ class UpdateInfo {
     return UpdateInfo(
       versionName: name.trim(),
       versionCode: code,
-      apk: apk,
+      apk: apk as String,
       sha256: sha,
       size: size,
       notes: '${json['notes'] ?? ''}'.trim(),
@@ -250,22 +247,33 @@ class UpdateService {
     UpdateInfo? cached,
   }) async {
     if (AppVersion.isIOS) throw const UpdateException('iOS 不支持 Android 更新');
-    return _fetch(route, (candidate) => candidate.asset('version.json'), (
-      body,
-    ) {
+    const path = '/AR-HX/WeiClass/whvc-update-data/version.json';
+    final abort = Completer<void>();
+    try {
+      final body = await _read(
+        Uri.https('raw.githubusercontent.com', path),
+        abort.future,
+      ).timeout(timeout);
       final info = UpdateInfo.fromJson(
         jsonDecode(body) as Map<String, dynamic>,
       );
-      // A proxy may still serve the previous release after assets change.
       if (info.versionCode < minimumCode ||
           (cached != null &&
               (info.versionCode < cached.versionCode ||
                   (info.versionCode == cached.versionCode &&
                       !info.samePackage(cached))))) {
-        return null;
+        throw const UpdateException('更新信息已过期或与已核对版本不一致');
       }
       return info;
-    });
+    } on UpdateException {
+      rethrow;
+    } catch (_) {
+      throw const UpdateException(
+        '无法获取 WeiClass 更新信息，请检查网络或前往 GitHub Releases',
+      );
+    } finally {
+      abort.complete();
+    }
   }
 
   Future<T> _fetch<T extends Object>(
@@ -294,7 +302,7 @@ class UpdateService {
 
   Future<UpdateInfo?> check({UpdateRoute route = UpdateRoute.automatic}) async {
     final current = await currentVersion();
-    final latest = await fetchLatest(route: route, minimumCode: current.code);
+    final latest = await fetchLatest(route: route);
     if (!isNewer(latest.versionCode, current.code)) return null;
     return latest.forUpgradeFrom(current.name);
   }

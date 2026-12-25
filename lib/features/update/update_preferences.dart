@@ -154,7 +154,7 @@ Future<void> _open(BuildContext context, {required bool history}) async {
           ),
           action: offerWebsite
               ? SnackBarAction(
-                  label: '官网下载',
+                  label: 'GitHub 下载',
                   onPressed: () async {
                     try {
                       await ApkInstaller.openWebsite();
@@ -165,7 +165,7 @@ Future<void> _open(BuildContext context, {required bool history}) async {
                             content: Text(
                               error is UpdateException
                                   ? error.message
-                                  : '无法打开官网',
+                                  : '无法打开 GitHub Releases',
                             ),
                           ),
                         );
@@ -244,12 +244,13 @@ class _UpdatePreferencesState extends State<UpdatePreferences> {
                 subtitle: const Text('点按恢复提醒'),
                 onTap: () => settings.skip(null),
               ),
-            ListTile(
-              title: const Text('更新线路'),
-              subtitle: Text(settings.route.label),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => chooseUpdateRoute(context, settings),
-            ),
+            if (AppVersion.isIOS)
+              ListTile(
+                title: const Text('更新线路'),
+                subtitle: Text(settings.route.label),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => chooseUpdateRoute(context, settings),
+              ),
             ListTile(
               title: const Text('完整更新历史'),
               trailing: const Icon(Icons.history_rounded),

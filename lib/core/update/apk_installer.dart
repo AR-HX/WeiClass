@@ -84,7 +84,7 @@ abstract final class ApkInstaller {
         'sha256': info.sha256,
         'size': info.size,
         'apk': info.apk,
-        'route': route.host,
+        'route': '', // Android only downloads from first-party GitHub.
       });
   static Future<void> cancel(UpdateInfo info) =>
       _invoke('cancelUpdate', {'sha256': info.sha256});

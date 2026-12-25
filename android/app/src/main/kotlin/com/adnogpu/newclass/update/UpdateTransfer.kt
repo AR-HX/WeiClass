@@ -11,18 +11,31 @@ internal data class UpdatePackage(
     val code: Long, val name: String, val size: Long, val sha: String, val route: String,
 ) {
     init {
-        require(code in 1..Int.MAX_VALUE && name.isNotBlank() && name.length <= 100)
+        require(code in 1..Int.MAX_VALUE && name.length <= 100 && name.matches(Regex("[0-9]+[.][0-9]+[.][0-9]+")))
         require(size in 4..1073741824L && sha.matches(Regex("[0-9a-f]{64}")))
-        require(route.isEmpty() || route in HOSTS)
+        require(route.isEmpty() || route == "github.com")
     }
 
-    val hosts get() = if (route.isEmpty()) HOSTS else listOf(route)
+    val hosts get() = listOf("github.com")
+    val apk get() = "WeiClass-$name.apk"
+    val asset get() = URL("https://github.com/AR-HX/WeiClass/releases/download/v$name/$apk")
     val key get() = "$code-$size-$sha"
 
-    companion object {
-        val HOSTS = listOf("v4.gh-proxy.org", "gh-proxy.org", "v6.gh-proxy.org", "cdn.gh-proxy.org")
-    }
+
 }
+
+/** GitHub releases redirect to signed asset URLs. Never follow HTTP, userinfo,
+ * arbitrary hosts, or a different GitHub repository/tag/asset path. */
+internal fun safeUpdateRedirect(original: URL, candidate: URL): Boolean =
+    candidate.protocol.equals("https", ignoreCase = true) &&
+        (candidate.port == -1 || candidate.port == 443) &&
+        candidate.userInfo == null && candidate.ref == null &&
+        when (candidate.host.lowercase()) {
+            "github.com" -> candidate.path == original.path
+            "release-assets.githubusercontent.com", "objects.githubusercontent.com",
+            "github-releases.githubusercontent.com" -> true
+            else -> false
+        }
 
 internal data class ApkIdentity(val id: String, val code: Long, val name: String?, val signers: Set<String>)
 
@@ -137,23 +150,44 @@ internal class UpdateTransfer(
         return true
     }
 
+    private fun openRequest(offset: Long, oldTag: String?): HttpURLConnection {
+        var next = spec.asset
+        repeat(6) {
+            check()
+            if (!safeUpdateRedirect(spec.asset, next)) throw IOException("更新地址不受信任")
+            val http = connect(next)
+            connection = http
+            try {
+                http.instanceFollowRedirects = false
+                http.useCaches = false
+                http.connectTimeout = 12000
+                http.readTimeout = 20000
+                http.setRequestProperty("Accept-Encoding", "identity")
+                if (offset > 0) {
+                    http.setRequestProperty("Range", "bytes=$offset-")
+                    if (oldTag != null) http.setRequestProperty("If-Range", oldTag)
+                }
+                check()
+                if (http.responseCode !in setOf(301, 302, 303, 307, 308)) return http
+                val location = http.getHeaderField("Location") ?: throw IOException("更新重定向缺少地址")
+                next = try { URL(next, location) } catch (_: Exception) { throw IOException("更新重定向无效") }
+                http.disconnect()
+                connection = null
+            } catch (e: Exception) {
+                http.disconnect()
+                connection = null
+                throw e
+            }
+        }
+        throw IOException("更新重定向次数过多")
+    }
+
     private fun request(host: String): Boolean {
         check()
         val offset = part.length()
         val oldTag = validator.takeIf { it.isFile }?.readText()?.takeIf { strongTag(it) }
-        val url = URL("https://$host/https://github.com/adnogpu/newclass/releases/download/latest/newclass.apk?_t=${System.currentTimeMillis()}")
-        val http = connect(url)
-        connection = http
+        val http = openRequest(offset, oldTag)
         try {
-            http.instanceFollowRedirects = false
-            http.useCaches = false
-            http.connectTimeout = 12000
-            http.readTimeout = 20000
-            http.setRequestProperty("Accept-Encoding", "identity")
-            if (offset > 0) {
-                http.setRequestProperty("Range", "bytes=$offset-")
-                if (oldTag != null) http.setRequestProperty("If-Range", oldTag)
-            }
             check()
             val status = http.responseCode
             if (status == 416) return false
