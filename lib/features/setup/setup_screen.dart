@@ -7,6 +7,7 @@ import '../../core/storage/settings_store.dart';
 import '../../core/ui/app_ui.dart';
 import '../../core/ui/campus_drawing.dart';
 import '../../data/schedule_api.dart';
+import '../schedule/schedule_sync_review.dart';
 
 class SetupScreen extends StatefulWidget {
   const SetupScreen({super.key});
@@ -43,10 +44,12 @@ class _SetupScreenState extends State<SetupScreen> {
       final synced = await context.read<ScheduleService>().signIn(
         _accountController.text,
         _passwordController.text,
+        review: (value) async =>
+            mounted && await reviewSchedule(context, value),
       );
       if (!synced && messenger.mounted) {
         messenger.showSnackBar(
-          const SnackBar(content: Text('登录成功，课表未同步完成，请在课表页重试')),
+          const SnackBar(content: Text('登录成功，教务暂时未返回完整课表，已自动重试；可进入课表页重试')),
         );
       }
     } catch (error) {
@@ -186,11 +189,19 @@ class _SetupScreenState extends State<SetupScreen> {
                       ),
                       const SizedBox(height: 18),
                       PrimaryButton(
-                        label: '登录并同步课表',
+                        label: _saving ? '正在登录并同步课表…' : '登录并同步课表',
                         icon: Icons.arrow_forward_rounded,
                         loading: _saving,
                         onPressed: _valid && !_saving ? _submit : null,
                       ),
+                      if (_saving)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 8),
+                          child: Text(
+                            '登录后会自动获取本学期课表，请稍候。',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
                       TextButton(
                         onPressed: _saving
                             ? null

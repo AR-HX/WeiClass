@@ -36,9 +36,14 @@ class ScheduleService {
   Future<ScheduleData?>? _silent;
 
   bool _authenticating = false;
+  final initialLoginSyncing = ValueNotifier<bool>(false);
 
   // Authenticate in an isolated session before touching the saved account.
-  Future<bool> signIn(String username, String password) async {
+  Future<bool> signIn(
+    String username,
+    String password, {
+    Future<bool> Function(ScheduleReviewRequired)? review,
+  }) async {
     if (_authenticating) throw const ScheduleBusyException();
     final account = username.trim();
     if (account.isEmpty || password.isEmpty) {
@@ -47,7 +52,8 @@ class ScheduleService {
     final revision = store.revision;
     final api = _apiFactory();
     _authenticating = true;
-    var handedOff = false;
+    initialLoginSyncing.value = !store.showHome;
+    RefreshLease? lease;
     try {
       await api.login(
         username: account,
@@ -57,18 +63,90 @@ class ScheduleService {
       );
       if (!api.hasCookies) throw const LoginException('教务登录未通过');
       if (revision != store.revision) throw const ScheduleException('教务账号已更改');
-      await store.saveSetup(account: account, password: password, roomNo: '');
-      final key = store.revision;
+      lease = await store.saveVerifiedSetup(
+        account: account,
+        password: password,
+        cookies: api.exportCookiesJson(),
+        expectedRevision: revision,
+      );
+      final key = lease.revision;
       final run = _daily[key] = _DailyRun();
-      handedOff = true;
-      return await (run.result = _dailySync(clock(), key, run, verified: api)
+      return await (run.result = _initialSync(api, lease, run, review)
           .whenComplete(() {
             if (identical(_daily[key], run)) _daily.remove(key);
           }));
     } finally {
-      if (!handedOff) api.close();
+      api.close();
+      if (lease != null) await store.releaseRefresh(lease);
       _authenticating = false;
+      initialLoginSyncing.value = false;
     }
+  }
+
+  /// Login owns this lease until the first fetch finishes, including one
+  /// bounded retry for a transient portal/network failure.
+  Future<bool> _initialSync(
+    ScheduleApi api,
+    RefreshLease lease,
+    _DailyRun run,
+    Future<bool> Function(ScheduleReviewRequired)? review,
+  ) async {
+    api.previous = store.originalSchedule;
+    api.forceFull = true;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        await _checkSession(lease);
+        final data = await api.fetchSchedule();
+        await _save(data, api, lease);
+        await store.markScheduleAutoSyncAttempt(clock(), lease: lease);
+        run.error = null;
+        return true;
+      } on ScheduleReviewRequired catch (error) {
+        run.review = error;
+        run.cookies = api.exportCookiesJson();
+        if (review != null && await review(error)) {
+          await _checkSession(lease);
+          await _save(error.incoming, api, lease, confirmation: error);
+          await store.markScheduleAutoSyncAttempt(clock(), lease: lease);
+          run.error = null;
+          run.review = null;
+          return true;
+        }
+        return false;
+      } on PasswordRejectedException catch (error) {
+        await store.markPasswordRejected(lease);
+        run.error = error;
+        break;
+      } catch (error) {
+        if (error is ScheduleException) run.error = error;
+        if (attempt != 0 || !await store.ownsRefresh(lease)) break;
+        await Future<void>.delayed(const Duration(seconds: 2));
+        if (!await store.ownsRefresh(lease)) break;
+        if (error is ScheduleSessionExpiredException) {
+          try {
+            await api.login(
+              username: store.account,
+              password: store.password,
+              captchaUid: '',
+              answer: '',
+            );
+            await _checkSession(lease);
+            await store.saveScheduleCookies(
+              api.exportCookiesJson(),
+              lease: lease,
+            );
+          } on PasswordRejectedException {
+            await store.markPasswordRejected(lease);
+            break;
+          } catch (_) {
+            break;
+          }
+        }
+      }
+    }
+    // Initial failures must not throttle a new foreground attempt for 15 minutes.
+    await store.reportRefreshError(lease, widgets);
+    return false;
   }
 
   Future<void> begin() async {
@@ -174,7 +252,7 @@ class ScheduleService {
           cookiesOnly &&
           (raw == null || raw.trim().isEmpty)) {
         return false;
-          }
+      }
       api ??= _apiFactory();
       api.previous = store.originalSchedule;
       if (verified != null) api.forceFull = true;

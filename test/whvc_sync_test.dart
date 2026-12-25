@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:newclass/core/storage/settings_store.dart';
+import 'package:newclass/core/models/course.dart';
+import 'package:newclass/core/models/schedule_data.dart';
 import 'package:newclass/core/widgets/widget_data.dart';
 import 'package:newclass/core/background/background_tasks_io.dart';
 import 'package:newclass/data/cookie_session.dart';
@@ -13,8 +15,75 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes.dart';
 
+class _RetryApi extends ScheduleApi {
+  bool verified = false;
+  int logins = 0, fetches = 0;
+  @override
+  bool get hasCookies => verified;
+  @override
+  String exportCookiesJson() => '{"whvc":"verified"}';
+  @override
+  Future<void> login({
+    required String username,
+    required String password,
+    required String captchaUid,
+    required String answer,
+  }) async {
+    verified = true;
+    logins++;
+  }
+
+  @override
+  Future<ScheduleData> fetchSchedule() async {
+    if (++fetches == 1) {
+      throw const ScheduleNetworkException('temporary outage');
+    }
+    return ScheduleData(
+      semester: '2026-2027-1',
+      timeModeId: 'test',
+      weekdays: ScheduleData.weekdayNames,
+      slots: ScheduleSlot.fallback,
+      courses: const [
+        Course(name: 'automatic', day: 1, weeks: [1], sections: [1, 2]),
+      ],
+      notes: const [],
+      fetchedAt: DateTime.now(),
+    );
+  }
+
+  @override
+  void close() {}
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test(
+    'verified login retries the first failed fetch without asking user',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final credentials = FakeCredentialStore();
+      final store = SettingsStore(
+        await SharedPreferences.getInstance(),
+        credentials,
+      );
+      await store.load();
+      final api = _RetryApi();
+      final service = ScheduleService(
+        store: store,
+        widgets: WidgetPublisher(enabled: false),
+        apiFactory: () => api,
+      );
+      expect(await service.signIn('demo', 'sample'), isTrue);
+      expect(api.logins, 1);
+      expect(api.fetches, 2);
+      expect(credentials.cookies, contains('verified'));
+      expect(store.schedule!.courses.single.name, 'automatic');
+      expect(store.scheduleAutoSyncAttempt, isNotNull);
+      expect(service.initialLoginSyncing.value, isFalse);
+      store.dispose();
+    },
+  );
+
   test(
     'WHVC no room, throttle, background renewal, outage keeps cache',
     () async {

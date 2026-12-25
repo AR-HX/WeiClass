@@ -778,12 +778,60 @@ class SettingsStore extends ChangeNotifier {
     required String password,
     required String roomNo,
   }) => _write(() async {
+    await _saveSetupLocked(
+      account: account,
+      password: password,
+      roomNo: roomNo,
+    );
+    notifyListeners();
+  });
+
+  /// Commit verified credentials, session, and first refresh lease under the
+  /// same cross-engine lock. Background workers cannot race the initial sync.
+  Future<RefreshLease> saveVerifiedSetup({
+    required String account,
+    required String password,
+    required String cookies,
+    required int expectedRevision,
+  }) => _write(() async {
+    if (!_current || revision != expectedRevision) throw StateError('教务账号已更改');
+    await _saveSetupLocked(
+      account: account,
+      password: password,
+      roomNo: this.account == account.trim() ? roomNo : '',
+      forceNewSession: true,
+    );
+    try {
+      await _credentials.saveScheduleCookies(cookies);
+      await _prefs.remove(_rejectedRevision);
+      final token = jsonEncode({
+        'revision': revision,
+        'start': DateTime.now().millisecondsSinceEpoch,
+        'id': Random.secure().nextInt(1 << 30),
+      });
+      if (!await _prefs.setString(_scheduleLease, token)) {
+        throw StateError('无法开始首次课表同步');
+      }
+      return RefreshLease._(_scheduleLease, token, revision);
+    } finally {
+      notifyListeners();
+    }
+  });
+
+  Future<void> _saveSetupLocked({
+    required String account,
+    required String password,
+    required String roomNo,
+    bool forceNewSession = false,
+  }) async {
     final trimmedAccount = account.trim();
     final trimmedRoom = roomNo.trim();
     if (!_current) throw StateError('教务账号已更改');
     final switched = this.account != trimmedAccount;
     if (switched) await _archiveCurrent();
-    if (switched || this.password != password) await _invalidateSession();
+    if (forceNewSession || switched || this.password != password) {
+      await _invalidateSession();
+    }
     if (switched) {
       // The secure store writes separate keys. An interrupted switch must
       // never leave one account paired with the other account's password.
@@ -818,8 +866,7 @@ class SettingsStore extends ChangeNotifier {
       this.roomNo = trimmedRoom;
     }
     await _prefs.setString(roomNoKey, this.roomNo);
-    notifyListeners();
-  });
+  }
 
   // An account-only change leaves setup incomplete until a password is set.
   Future<void> updateAccount(String value, {String password = ''}) async {
@@ -906,10 +953,12 @@ class SettingsStore extends ChangeNotifier {
     });
   }
 
-  Future<void> saveScheduleCookies(String value) {
+  Future<void> saveScheduleCookies(String value, {RefreshLease? lease}) {
     final owner = revision;
     return _write(() async {
-      if (!_current || owner != revision) throw StateError('教务账号已更改');
+      if (!_current || owner != revision || (lease != null && !_owns(lease))) {
+        throw StateError('教务账号已更改');
+      }
       await _credentials.saveScheduleCookies(value);
     });
   }

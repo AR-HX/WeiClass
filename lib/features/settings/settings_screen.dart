@@ -19,6 +19,7 @@ import '../../theme/appearance.dart';
 import '../schedule/cat_profile.dart';
 import '../schedule/home_layout.dart';
 import '../schedule/schedule_preferences.dart';
+import '../schedule/schedule_sync_review.dart';
 import '../wallpaper/wallpaper.dart';
 import 'diagnostics.dart';
 import 'cache_management.dart';
@@ -37,6 +38,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late final Future<String> _versionLabel = AppVersion.label();
+  bool _verifying = false;
 
   @override
   Widget build(BuildContext context) {
@@ -59,19 +61,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _SettingsRow(
                 icon: Icons.badge_outlined,
                 label: '教务账号',
-                value: store.isConfigured ? store.account : "点击登录",
-                onTap: () => store.isConfigured
-                    ? _editAccount(context, store)
-                    : store.setGuest(false),
+                value: _verifying
+                    ? "正在登录并同步课表…"
+                    : (store.isConfigured ? store.account : "点击登录"),
+                onTap: () {
+                  if (_verifying) return;
+                  if (store.isConfigured) {
+                    _editAccount(context, store);
+                  } else {
+                    store.setGuest(false);
+                  }
+                },
               ),
               separator,
               _SettingsRow(
                 icon: Icons.lock_outline_rounded,
                 label: '密码',
                 value: store.password.isEmpty ? '' : '••••••••',
-                onTap: () => store.isConfigured
-                    ? _editPassword(context, store)
-                    : store.setGuest(false),
+                onTap: () {
+                  if (_verifying) return;
+                  if (store.isConfigured) {
+                    _editPassword(context, store);
+                  } else {
+                    store.setGuest(false);
+                  }
+                },
               ),
             ],
           ),
@@ -158,22 +172,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text('请在系统设置中允许 WeiClass 的通知权限'),
-                        ),
-                      );
-                    }
-                  },
-                ),
-                separator,
-                _SettingsRow(
-                  icon: Icons.notifications_active_outlined,
-                  label: '测试调课通知',
-                  value: '仅测试',
-                  onTap: () async {
-                    final sent = await ScheduleChangeAlerts.testNotification();
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(sent ? '已发送测试通知，请查看通知栏' : '请先允许调课通知权限'),
                         ),
                       );
                     }
@@ -344,6 +342,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _editPassword(BuildContext context, SettingsStore store) async {
+    final revision = store.revision;
     final value = await _showTextEditor(
       context,
       title: '密码',
@@ -352,7 +351,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       hint: '输入新密码',
       validator: (value) => value.isEmpty ? '请输入密码' : null,
     );
-    if (value == null || !context.mounted) return;
+    if (value == null || !context.mounted || store.revision != revision) return;
     await _verify(context, store.account, value);
   }
 
@@ -361,11 +360,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     String account,
     String password,
   ) async {
+    if (_verifying) return;
+    setState(() => _verifying = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
       final ok = await context.read<ScheduleService>().signIn(
         account,
         password,
+        review: (value) async =>
+            context.mounted && await reviewSchedule(context, value),
       );
       if (messenger.mounted) {
         messenger.showSnackBar(
@@ -378,6 +381,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SnackBar(content: Text('验证失败，请检查教务账号、密码和网络')),
         );
       }
+    } finally {
+      if (mounted) setState(() => _verifying = false);
     }
   }
 

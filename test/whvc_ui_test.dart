@@ -3,7 +3,6 @@ import 'package:newclass/data/cookie_session.dart';
 
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -11,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:newclass/app.dart';
 import 'package:newclass/features/schedule/schedule_screen.dart';
 import 'package:newclass/core/models/course.dart';
+import 'package:newclass/core/models/schedule_data.dart';
 import 'package:newclass/core/storage/settings_store.dart';
 import 'package:newclass/core/widgets/widget_data.dart';
 import 'package:newclass/data/electricity_api.dart';
@@ -62,6 +62,30 @@ Future<SettingsStore> _pumpApp(
   return store;
 }
 
+class _DelayedLoginApi extends ScheduleApi {
+  _DelayedLoginApi(this.result);
+  final Completer<ScheduleData> result;
+  bool verified = false;
+  @override
+  bool get hasCookies => verified;
+  @override
+  String exportCookiesJson() => '{"whvc":"verified"}';
+  @override
+  Future<void> login({
+    required String username,
+    required String password,
+    required String captchaUid,
+    required String answer,
+  }) async {
+    verified = true;
+  }
+
+  @override
+  Future<ScheduleData> fetchSchedule() => result.future;
+  @override
+  void close() {}
+}
+
 void main() {
   testWidgets(
     'rejected credentials remain unsaved, guest can return to login',
@@ -110,6 +134,67 @@ void main() {
       expect(requests, 1);
     },
   );
+  testWidgets(
+    'successful login keeps progress visible until auto schedule is saved',
+    (t) async {
+      t.view.physicalSize = const Size(420, 900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      final pending = Completer<ScheduleData>();
+      final store = await _pumpApp(
+        t,
+        createScheduleService: (store, widgets) => ScheduleService(
+          store: store,
+          widgets: widgets,
+          apiFactory: () => _DelayedLoginApi(pending),
+        ),
+      );
+      await t.enterText(find.byType(TextField).first, 'demo');
+      await t.enterText(find.byType(TextField).last, 'sample');
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('登录并同步课表'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('登录并同步课表'));
+      await t.pump();
+      for (var i = 0; i < 20 && !store.isConfigured; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(store.isConfigured, isTrue);
+      expect(store.hasSchedule, isFalse);
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text('登录后会自动获取本学期课表，请稍候。'), findsOneWidget);
+      expect(find.byKey(const ValueKey('main-today')), findsNothing);
+      expect(
+        await store.claimRefresh(
+          schedule: true,
+          expectedRevision: store.revision,
+        ),
+        isNull,
+      );
+      pending.complete(
+        ScheduleData(
+          semester: '2026-2027-1',
+          timeModeId: 'test',
+          weekdays: ScheduleData.weekdayNames,
+          slots: ScheduleSlot.fallback,
+          courses: const [
+            Course(name: '自动同步课程', day: 1, weeks: [1], sections: [1, 2]),
+          ],
+          notes: const [],
+          fetchedAt: DateTime.now(),
+          weekCount: 20,
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(store.hasSchedule, isTrue);
+      expect(store.schedule!.courses.single.name, '自动同步课程');
+      expect(find.byKey(const ValueKey('main-today')), findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pumpAndSettle();
+    },
+  );
+
   test('short room codes keep the unmodified stored value', () {
     const c = Course(
       name: 'MCU',

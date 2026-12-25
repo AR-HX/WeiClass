@@ -68,6 +68,9 @@ class _NewClassAppState extends State<NewClassApp> with WidgetsBindingObserver {
   Timer? _scheduleTimer;
   int? _lastRevision;
   DateTime? _lastUpdateCheck;
+  Timer? _updateTimer;
+  bool _updateInFlight = false;
+  int _updateRetries = 0;
 
   void _onIdentityChanged() {
     if (_lastRevision == widget.store.revision) return;
@@ -175,33 +178,57 @@ class _NewClassAppState extends State<NewClassApp> with WidgetsBindingObserver {
   void _checkUpdateOnResume() {
     if (!widget.enablePlatformServices ||
         kIsWeb ||
-        defaultTargetPlatform != TargetPlatform.android) {
+        defaultTargetPlatform != TargetPlatform.android ||
+        _updateInFlight ||
+        _updateTimer?.isActive == true) {
       return;
     }
-    final now = DateTime.now();
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
     final previous = _lastUpdateCheck;
     if (previous != null &&
-        now.difference(previous) < const Duration(minutes: 5)) {
+        DateTime.now().difference(previous) < const Duration(minutes: 1)) {
       return;
     }
-    final context = _navigatorKey.currentState?.overlay?.context;
-    if (context == null ||
-        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
-      return;
-    }
-    _lastUpdateCheck = now;
-    unawaited(
-      Future<void>.delayed(const Duration(seconds: 2), () async {
-        if (mounted &&
-            context.mounted &&
-            WidgetsBinding.instance.lifecycleState ==
-                AppLifecycleState.resumed) {
-          await checkAutomaticUpdate(context);
-        } else {
-          _lastUpdateCheck = null;
+    _updateRetries = 0;
+    _scheduleUpdateCheck(const Duration(seconds: 1));
+  }
+
+  void _scheduleUpdateCheck(Duration delay) {
+    _updateTimer?.cancel();
+    _updateTimer = Timer(delay, () async {
+      if (!mounted ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        return;
+      }
+      final context = _navigatorKey.currentState?.overlay?.context;
+      var result = AutomaticUpdateResult.deferred;
+      if (context != null && context.mounted) {
+        _updateInFlight = true;
+        try {
+          result = await checkAutomaticUpdate(
+            context,
+            canPresent: () =>
+                mounted &&
+                WidgetsBinding.instance.lifecycleState ==
+                    AppLifecycleState.resumed,
+          );
+        } finally {
+          _updateInFlight = false;
         }
-      }),
-    );
+      }
+      if (!mounted) return;
+      if (result == AutomaticUpdateResult.checked) {
+        _lastUpdateCheck = DateTime.now();
+        _updateRetries = 0;
+      } else if (WidgetsBinding.instance.lifecycleState ==
+              AppLifecycleState.resumed &&
+          _updateRetries < 2) {
+        _updateRetries++;
+        _scheduleUpdateCheck(Duration(seconds: 15 * _updateRetries));
+      }
+    });
   }
 
   @override
@@ -213,6 +240,9 @@ class _NewClassAppState extends State<NewClassApp> with WidgetsBindingObserver {
       _refreshPlanner();
       _refreshScheduleSilently();
       _checkUpdateOnResume();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _updateTimer?.cancel();
     }
   }
 
@@ -253,6 +283,7 @@ class _NewClassAppState extends State<NewClassApp> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _scheduleTimer?.cancel();
+    _updateTimer?.cancel();
     widget.store.removeListener(_onIdentityChanged);
     _taskShares.dispose();
     widget.usage?.foreground(false);
@@ -303,24 +334,27 @@ class _RootGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Selector<SettingsStore, bool>(
-      selector: (_, store) => store.showHome,
-      builder: (context, configured, _) {
-        return AnimatedSwitcher(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 350),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          child: configured
-              ? _MainShell(
-                  key: const ValueKey('main'),
-                  destination: destination,
-                  now: now,
-                )
-              : const SetupScreen(key: ValueKey('setup')),
-        );
-      },
+    return ValueListenableBuilder<bool>(
+      valueListenable: context.read<ScheduleService>().initialLoginSyncing,
+      builder: (context, signingIn, _) => Selector<SettingsStore, bool>(
+        selector: (_, store) => store.showHome,
+        builder: (context, configured, _) {
+          return AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 350),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: configured && !signingIn
+                ? _MainShell(
+                    key: const ValueKey('main'),
+                    destination: destination,
+                    now: now,
+                  )
+                : const SetupScreen(key: ValueKey('setup')),
+          );
+        },
+      ),
     );
   }
 }

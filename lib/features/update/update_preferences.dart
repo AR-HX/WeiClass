@@ -10,50 +10,82 @@ import 'local_release_notes.dart';
 bool _checking = false;
 int _manualRequest = 0;
 
-Future<void> checkAutomaticUpdate(BuildContext context) async {
+enum AutomaticUpdateResult { checked, deferred, failed }
+
+/// A failed fetch is not a successful check. The application can retry without
+/// a permanent cooldown; never open a dialog while the app is in background.
+Future<AutomaticUpdateResult> checkAutomaticUpdate(
+  BuildContext context, {
+  bool Function()? canPresent,
+}) async {
   if (_checking ||
       updateDialogOpen ||
       (!AppVersion.isIOS && !ApkInstaller.supported)) {
-    return;
+    return AutomaticUpdateResult.deferred;
   }
   _checking = true;
   final request = _manualRequest;
   final service = UpdateService();
+  bool available() =>
+      request == _manualRequest &&
+      context.mounted &&
+      !updateDialogOpen &&
+      (canPresent?.call() ?? true);
   try {
     if (AppVersion.isIOS) {
       final settings = await UpdateSettings.load();
-      if (!settings.automatic) return;
+      if (!settings.automatic) return AutomaticUpdateResult.checked;
       final current = await service.currentVersion();
       final info = await service.fetchIOSLatest(route: settings.route);
-      if (request == _manualRequest &&
-          context.mounted &&
-          settings.shouldPrompt(info.versionCode) &&
+      if (settings.shouldPrompt(info.versionCode) &&
           info.availableFor(current)) {
+        if (!context.mounted || !available()) {
+          return AutomaticUpdateResult.deferred;
+        }
         await showIOSUpdateDialog(context, info, current, settings);
       }
-      return;
+      return AutomaticUpdateResult.checked;
     }
-    // Reconcile current download; Android checks are always enabled.
-    final task = await ApkInstaller.status();
+    UpdateDownload? task;
+    try {
+      task = await ApkInstaller.status();
+    } catch (_) {
+      // A stale WorkManager/cache snapshot must not block update discovery.
+    }
     final settings = await UpdateSettings.load();
-    if (task?.active == true) return;
     final current = await service.currentVersion();
-    final info = task?.ready == true
-        ? _taskInfo(task!, settings)
-        : await settings.fetch(service, current);
-    if (request != _manualRequest ||
-        !context.mounted ||
-        updateDialogOpen ||
-        info.versionCode <= current.code) {
-      return;
+    if (current.code <= 0) return AutomaticUpdateResult.failed;
+    UpdateInfo info;
+    try {
+      info = await settings.fetch(service, current);
+    } catch (_) {
+      if (task?.ready == true) {
+        info = _taskInfo(task!, settings);
+      } else {
+        final cached = settings.cached;
+        if (cached == null || cached.versionCode <= current.code) {
+          return AutomaticUpdateResult.failed;
+        }
+        info = cached;
+      }
     }
+    if (task?.active == true) {
+      // Let the user's active download finish without competing with it.
+      return AutomaticUpdateResult.deferred;
+    }
+    if (task?.ready == true && task!.info.versionCode > info.versionCode) {
+      info = _taskInfo(task, settings);
+    }
+    if (info.versionCode <= current.code) return AutomaticUpdateResult.checked;
+    if (!context.mounted || !available()) return AutomaticUpdateResult.deferred;
     await showUpdateDialog(
       context,
       info.forUpgradeFrom(current.name),
-      download: task,
+      download: task != null && task.info.samePackage(info) ? task : null,
     );
+    return AutomaticUpdateResult.checked;
   } catch (_) {
-    // Startup checks are best effort. Manual checks report failures.
+    return AutomaticUpdateResult.failed;
   } finally {
     service.close();
     _checking = false;
@@ -80,7 +112,7 @@ Future<void> _open(BuildContext context, {required bool history}) async {
     if (history && !AppVersion.isIOS) {
       if (!context.mounted || request != _manualRequest) return;
       final cached = settings.cached;
-      final notes = cached != null && cached.versionCode > 52
+      final notes = cached != null && cached.versionCode > 53
           ? '${cached.fullHistory}\n\n$localReleaseNotes'
           : localReleaseNotes;
       await showReleaseHistoryText(context, notes);

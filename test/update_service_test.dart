@@ -288,6 +288,56 @@ void main() {
     },
   );
 
+  testWidgets(
+    'same version name newer build prompts after failed check or background defer',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      const channel = MethodChannel('newclass/native');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'appVersion') {
+          return {'code': 51, 'name': '1.8.9-test.5'};
+        }
+        if (call.method == 'verifyUpdateManifest') return true;
+        if (call.method == 'updateStatus') {
+          throw PlatformException(code: 'stale', message: 'old job');
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+      final context = tester.element(find.byType(Scaffold));
+      final failedResult = await tester.runAsync(
+        () => http.runWithClient(
+          () => checkAutomaticUpdate(context),
+          () => MockClient((_) async => http.Response('offline', 503)),
+        ),
+      );
+      expect(failedResult, AutomaticUpdateResult.failed);
+      final payload = _payload(code: 52, versionName: '1.8.9', notes: '正式版 52');
+      http.Client client() =>
+          MockClient((_) async => http.Response(_signed(payload), 200));
+      final deferred = await tester.runAsync(
+        () => http.runWithClient(
+          () => checkAutomaticUpdate(context, canPresent: () => false),
+          client,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(deferred, AutomaticUpdateResult.deferred);
+      expect(find.text('下载更新'), findsNothing);
+      final check = http.runWithClient(
+        () => checkAutomaticUpdate(context, canPresent: () => true),
+        client,
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('正式版 52'), findsOneWidget);
+      await tester.tap(find.text('暂不更新'));
+      await tester.pumpAndSettle();
+      expect(await check, AutomaticUpdateResult.checked);
+    },
+  );
+
   testWidgets('update logs available offline and no disable switch', (
     tester,
   ) async {
